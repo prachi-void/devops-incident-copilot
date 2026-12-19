@@ -7,6 +7,7 @@
 <button class="primary" id="new">＋ &nbsp; New investigation</button>
 <button id="simulate">▷ &nbsp; Run simulation</button>
 <button id="openLibrary"><span data-icon="book"></span> &nbsp; Knowledge base</button>
+<button id="monitor"><span data-icon="scope"></span> &nbsp; Observability</button>
 <label class="search"><span data-icon="search"></span><input id="filter" placeholder="Search incidents" aria-label="Search incidents"></label>
 <div class="label">Incidents <span id="count"></span></div><nav></nav>
 <button id="provider">Connect Groq</button>
@@ -79,4 +80,10 @@
 <div id="results"></div>
 </dialog>
 <div id="notice" role="alert" hidden></div><div id="paper"></div>
-<script src="/static/app.js"></script></body></html>
+<dialog id="metrics">
+<div class="libhead"><h2>Observability</h2><button id="closeMetrics" aria-label="Close observability">✕</button></div>
+<div class="tabs" id="metricsTabs"><button class="selected">Live runs</button><button>Replay evaluation</button></div>
+<div class="metricActions"><small id="metricNote"></small><button id="refreshMetrics">Refresh</button><button class="primary" id="evaluate" hidden>Run replays</button></div>
+<div id="numbers"></div><div id="traces"></div>
+</dialog>
+<script src="/static/app.js"></script><script src="/static/metrics.js"></script></body></html>

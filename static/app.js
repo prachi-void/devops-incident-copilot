@@ -51,7 +51,7 @@ function timeline(r){
  return r.events.map(([t,v])=>'<p><small>'+date(t)+'</small><br>'+esc(v)+'</p>').join('')
 }
 function panel(){
- document.querySelectorAll('.tabs button').forEach((b,i)=>{b.classList.toggle('selected',i===tab);b.onclick=()=>{tab=i;panel()}})
+ document.querySelectorAll('#workspace .tabs button').forEach((b,i)=>{b.classList.toggle('selected',i===tab);b.onclick=()=>{tab=i;panel()}})
  $('#panel').innerHTML=[overview(item),block('Supplied evidence','box','<pre>'+esc(item.raw)+'</pre>'),block('Investigation history','scope',timeline(item))][tab]
 }
 function render(){

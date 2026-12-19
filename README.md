@@ -27,7 +27,7 @@ Try a PNG or JPEG screenshot on Windows with an installed OCR language, or uploa
 
 FastAPI serves a static browser interface and the API at /docs. LangGraph runs six steps in triage.py. The first matching signature selects a hypothesis and checklist. Findings are preliminary. Only explicitly labeled suspected commits are recorded. The approval simulation records a decision in SQLite and has no executor. SQLite stores evidence, chats and review history in plaintext in relay.db. Set RELAY_DB to change the path or RELAY_EMPTY=1 before first startup to skip demo seeding.
 
-The local question handler supports causes, evidence, changes, impact, next checks and incident lookups. Similar incidents use hybrid ranking over saved evidence, excluding the current incident. For optional model chat, set RELAY_MODEL to the model name served by a local OpenAI-compatible endpoint on 127.0.0.1 port 8000 before starting the server. This sends the selected findings, record context, question and recent chat to that endpoint. Training, adapter routing and LangSmith evaluation are future work.
+The local question handler supports causes, evidence, changes, impact, next checks and incident lookups. Similar incidents use hybrid ranking over saved evidence, excluding the current incident. For optional model chat, set RELAY_MODEL to the model name served by a local OpenAI-compatible endpoint on 127.0.0.1 port 8000 before starting the server. This sends the selected findings, record context, question and recent chat to that endpoint. Training and adapter routing are future work.
 
 ## Alertmanager test
 
@@ -65,3 +65,13 @@ Use Knowledge base to search or upload a runbook or post-mortem. The search acce
 Run download_models.py once after installing dependencies to fetch the quantized ONNX models Xenova/all-MiniLM-L6-v2 and Xenova/ms-marco-MiniLM-L-6-v2 into .models. No external embedding API is required. Search uses Qdrant in local memory with 384-dimensional cosine and sparse BM25 retrieval, reciprocal rank fusion and cross-encoder reranking. It considers up to 18 hits per branch and reranks up to 12. Results are weighted ranks, not probability estimates. Cutoffs are heuristic. PDF chunks retain page numbers. Each chunk has at most 150 words with a 25-word overlap. Non-PDF files use page 1. The text extractor does not reconstruct complex tables or OCR scanned PDF pages.
 
 The database stores source text and cached embeddings, and Relay rebuilds the Qdrant collection on demand. This setup is for a small local corpus. Removal excludes a document from new searches. Saved incident evidence, exports and chat excerpts can still contain old text. Keep your data local by leaving Groq disabled. Uploaded content is unverified and cannot change the simulator's approval policy.
+
+## Observability and evaluation
+
+Open Observability, run a simulation or ask a question, then refresh Live runs. Expand a trace to inspect workflow nodes, MCP calls, model calls and elapsed times. Child spans overlap their parent. SQLite retains the last 500 traces and 20 replay reports. The dashboard lists the latest 50 traces and aggregates over the retained window. Durations use nearest-rank p95. MCP errors include failed calls even when a fallback lets the workflow succeed.
+
+Model usage comes from the provider response. To estimate costs in USD, set RELAY_GROQ_INPUT_PER_MILLION and RELAY_GROQ_OUTPUT_PER_MILLION to your per-million token rates before starting Relay. Use RELAY_VLLM_INPUT_PER_MILLION and RELAY_VLLM_OUTPUT_PER_MILLION for local inference. Missing data displays a dash. Cost estimates omit storage and retrieval compute.
+
+In Replay evaluation choose Run replays. Eight offline examples exercise the real graph against the current local corpus, including one unknown case. Seven have a single expected document for Recall@3 and MRR@3. This measures classification and retrieval on fixed examples, not production root-cause accuracy. Replays do not create incident records or call Groq. The APIs are GET /api/monitoring and POST /api/evaluations.
+
+LangSmith export is off by default. Set RELAY_LANGSMITH=1 and LANGSMITH_API_KEY in the server environment, optionally set LANGSMITH_PROJECT, then restart. Each investigation or chat exports a summary with incident ID, timings, step names, outcomes and usage. Relay suppresses automatic graph tracing to keep raw state out of the export. No credentials are required for local monitoring.

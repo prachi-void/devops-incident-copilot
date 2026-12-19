@@ -4,6 +4,7 @@ import os
 import re
 
 import httpx
+import observability
 from fastapi import APIRouter, HTTPException, Request
 
 from triage import clean
@@ -18,6 +19,7 @@ def connected():
     return bool(_key)
 
 
+@observability.inference("groq")
 def request_completion(key, messages, limit=1600):
     payload = dict(model=MODEL, messages=messages, max_completion_tokens=limit, temperature=0.2)
     if MODEL.startswith("openai/gpt-oss"):
@@ -26,7 +28,9 @@ def request_completion(key, messages, limit=1600):
         response = httpx.post(URL, headers={"Authorization": "Bearer " + key},
                               json=payload, timeout=35, trust_env=False)
         response.raise_for_status()
-        text = response.json()["choices"][0]["message"]["content"]
+        payload=response.json()
+        observability.usage(payload)
+        text = payload["choices"][0]["message"]["content"]
         if not isinstance(text, str) or not text.strip():
             raise ValueError()
         return clean(text.replace(key, "[REDACTED]"))

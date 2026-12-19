@@ -95,3 +95,19 @@ summary small{float:right}
 .source p{margin-top:5px}
 .source button{float:right;padding:6px 10px;font-size:13px}
 @media(max-width:670px){#openLibrary{grid-column:span 2}#lookup{flex-wrap:wrap}#lookup input{flex-basis:100%}}
+#metrics{width:min(910px,96vw);max-height:89vh}
+#metricsTabs{margin-top:12px}
+.metricActions,.case,.step{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:14px 0}
+.metricActions button{padding:6px 12px}
+#numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#numbers>div{background:#f2f7f6;border-radius:10px;padding:14px}
+#numbers strong{display:block;font-size:23px;color:var(--teal);margin:2px 0}
+#traces{padding:5px 0}
+#traces summary small{float:right;font-weight:400}
+.case{border-top:1px solid var(--line);padding-top:10px}
+.case div{flex:1}.case small{display:block}
+.step{font-size:13px}.step span{width:130px;text-transform:capitalize}
+.step div{position:relative;height:9px;background:#edf2f2;border-radius:6px;flex:1}
+.step i{position:absolute;top:0;height:100%;border-radius:6px}
+.step .mcp{background:#477bbe}.step .model{background:#8865be}.step .failed{background:#c24646}
+@media(max-width:670px){#monitor{grid-column:span 2}#numbers{grid-template-columns:repeat(2,1fr)}#traces summary small{display:block;float:none}.step span{width:90px}.step small{max-width:100px}}

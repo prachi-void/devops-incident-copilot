@@ -1,4 +1,5 @@
 import re
+from observability import measured
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 
@@ -98,7 +99,7 @@ def recommend(s):
     return {"proposal": s["proposal"] if s["review"] == "Manual review required" else ""}
 
 graph = StateGraph(State)
-graph.add_sequence([route, gather_tools, investigate, retrieve, critique, recommend])
+graph.add_sequence([measured(fn) for fn in (route, gather_tools, investigate, retrieve, critique, recommend)])
 graph.add_edge(START, "route")
 graph.add_edge("recommend", END)
 workflow = graph.compile()

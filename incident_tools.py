@@ -12,6 +12,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 
 from triage import BOOK, clean
 import knowledge
+import observability
 
 logs = FastMCP("mcp-logs")
 git = FastMCP("mcp-git")
@@ -95,6 +96,7 @@ async def collect(raw, service="", live=False):
         results.append(dict(server=SERVERS[name].name, tool=tool, ok=ok,
                             ms=round((time.perf_counter()-start)*1000,1),
                             output=body if ok else "Tool unavailable. Review the original evidence."))
+        observability.tool(tool,results[-1]["ms"],ok)
     return results
 
 
