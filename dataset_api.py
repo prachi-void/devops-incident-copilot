@@ -1,0 +1,80 @@
+"""Local, synthetic dataset releases. No uploaded files or database access."""
+import json
+from pathlib import Path
+import re
+from threading import Lock
+from typing import Literal
+from zipfile import BadZipFile, ZipFile
+
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from training_data import DEFAULT_SEED, digest, verify, write_bundle
+
+router=APIRouter(prefix="/api/datasets")
+FOLDER=Path(__file__).parent/".training"
+NAME=re.compile(r"relay-v\d{1,3}-\d{1,6}-[a-f0-9]{12}\.zip")
+building=Lock()
+
+
+class Settings(BaseModel):
+    seed:int=Field(default=DEFAULT_SEED,ge=0,le=999999,strict=True)
+
+
+def checked(name):
+    path=FOLDER/name
+    if not NAME.fullmatch(name) or not path.is_file() or path.is_symlink():
+        raise HTTPException(404,"Unknown release")
+    if path.stat().st_size>10000000 or not name.endswith(digest(path.read_bytes())[:12]+".zip"):
+        raise HTTPException(409,"Archive failed integrity check. Regenerate with the original seed.")
+    return path
+
+
+@router.get("")
+def releases():
+    if not FOLDER.exists():
+        return []
+    candidates=[p for p in FOLDER.glob("*.zip") if NAME.fullmatch(p.name) and p.is_file() and not p.is_symlink()]
+    return [p.name for p in sorted(candidates,key=lambda p:p.stat().st_mtime_ns,reverse=True)]
+
+
+@router.post("")
+def generate(settings:Settings):
+    if not building.acquire(blocking=False):
+        raise HTTPException(409,"Generation already in progress.")
+    try:
+        return {"name":write_bundle(FOLDER,settings.seed)}
+    finally:
+        building.release()
+
+
+@router.get("/{name}")
+def summary(name:str):
+    with ZipFile(checked(name)) as src:
+        return json.loads(src.read("manifest.json"))
+
+
+@router.post("/{name}/verify")
+def validate(name:str):
+    try:
+        verify(checked(name).read_bytes())
+        return {"valid":True}
+    except (KeyError,BadZipFile,ValueError) as exc:
+        raise HTTPException(409,"Unable to reproduce this release with the current generator.") from exc
+
+
+@router.get("/{name}/preview")
+def preview(name:str,adapter:Literal["a","b"],split:Literal["train","validation","test"],
+            row:int=Query(0,ge=0,le=10000)):
+    with ZipFile(checked(name)) as src:
+        with src.open(f"adapter_{adapter}/{split}.jsonl") as stream:
+            for i,line in enumerate(stream):
+                if i==row:
+                    return json.loads(line)
+    raise HTTPException(404,"Unknown row")
+
+
+@router.get("/{name}/download")
+def download(name:str):
+    return FileResponse(checked(name),filename=name,media_type="application/zip")

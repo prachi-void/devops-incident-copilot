@@ -75,3 +75,28 @@ Model usage comes from the provider response. To estimate costs in USD, set RELA
 In Replay evaluation choose Run replays. Eight offline examples exercise the real graph against the current local corpus, including one unknown case. Seven have a single expected document for Recall@3 and MRR@3. This measures classification and retrieval on fixed examples, not production root-cause accuracy. Replays do not create incident records or call Groq. The APIs are GET /api/monitoring and POST /api/evaluations.
 
 LangSmith export is off by default. Set RELAY_LANGSMITH=1 and LANGSMITH_API_KEY in the server environment, optionally set LANGSMITH_PROJECT, then restart. Each investigation or chat exports a summary with incident ID, timings, step names, outcomes and usage. Relay suppresses automatic graph tracing to keep raw state out of the export. No credentials are required for local monitoring.
+
+## Phase 5 · Adapter training data
+
+Open **Training data**, choose a seed (default 42) and select **Generate**. Preview each adapter and split, inspect the service assignments and label counts, then select **Verify archive** and **Download ZIP**. The same seed with the same generator and dependencies reproduces the same six UTF-8 JSONL files. Generated ZIPs stay under the ignored .training folder. No Groq key, GPU, saved chats, uploaded files or incident database are needed for the generator.
+
+From the project folder, run the following commands to generate and verify locally.
+
+~~~powershell
+python training_data.py --seed 42
+$release = Get-ChildItem .training -Filter 'relay-v1-42-*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+python training_data.py --verify $release.FullName
+~~~
+
+The ZIP has adapter_a and adapter_b directories with train.jsonl, validation.jsonl and test.jsonl, plus manifest.json with SHA-256 digests, source, version, seed, service mapping and counts. Each line has a messages array with a system instruction, user input and a JSON-encoded assistant answer. Use only train.jsonl for fitting. Select settings on validation.jsonl and reserve test.jsonl for final evaluation.
+
+| Task | Train | Validation | Test |
+| --- | ---: | ---: | ---: |
+| A · Normalize logs for QLoRA | 2,048 | 256 | 256 |
+| B · Review structured changes for LoRA | 2,048 | 256 | 256 |
+
+A distinguishes suspected revisions from build IDs and uses null for missing attribution or impact. B covers PASS, REQUIRE_REVISION, ESCALATE and BLOCK. PASS still requires human approval. The labels are synthetic policy examples, never execution permissions. Training weights are not produced in this phase.
+
+Eight services are assigned to training, one to validation and one to test. Signal wording is held out by split for A. Keep the two adapters on the same release. Combining seeds can mix held-out services into training. The templates repeat, especially for safety checks, so scores on these fixtures are not evidence of production readiness. Evaluate on independent, reviewed incidents before operational use.
+
+The API lists and creates releases at /api/datasets. For a release name, GET /api/datasets/{name} returns the manifest. Preview and download use GET on /preview and /download. POST /verify regenerates and compares every file using the current generator.

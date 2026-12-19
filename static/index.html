@@ -8,6 +8,7 @@
 <button id="simulate">▷ &nbsp; Run simulation</button>
 <button id="openLibrary"><span data-icon="book"></span> &nbsp; Knowledge base</button>
 <button id="monitor"><span data-icon="scope"></span> &nbsp; Observability</button>
+<button id="openData"><span data-icon="box"></span> &nbsp; Training data</button>
 <label class="search"><span data-icon="search"></span><input id="filter" placeholder="Search incidents" aria-label="Search incidents"></label>
 <div class="label">Incidents <span id="count"></span></div><nav></nav>
 <button id="provider">Connect Groq</button>
@@ -86,4 +87,22 @@
 <div class="metricActions"><small id="metricNote"></small><button id="refreshMetrics">Refresh</button><button class="primary" id="evaluate" hidden>Run replays</button></div>
 <div id="numbers"></div><div id="traces"></div>
 </dialog>
-<script src="/static/app.js"></script><script src="/static/metrics.js"></script></body></html>
+<dialog id="datasets">
+<div class="libhead"><h2>Training data</h2><button id="closeData" aria-label="Close training data">✕</button></div>
+<p>Generate synthetic conversations for both adapters. No saved incidents or chats are used.</p>
+<form id="generateData">
+<label>Seed<input id="seed" type="number" min="0" max="999999" value="42" required></label>
+<button class="primary">Generate</button>
+<label>Release<select id="release" aria-label="Dataset release"></select></label>
+</form>
+<div id="dataMessage" role="status"></div>
+<section id="dataView" hidden>
+<div class="tabs" id="adapterTabs"><button class="selected">A · Log normalizer</button><button>B · Safety verifier</button></div>
+<div id="splits"></div>
+<details id="dataChecks"><summary>Validation and label counts</summary><div></div></details>
+<div class="libhead"><b id="rowLabel"></b><div><button id="prevRow" aria-label="Previous example">←</button> <button id="nextRow" aria-label="Next example">→</button></div></div>
+<div id="sample"></div>
+<div class="buttons"><button id="verifyData">Verify archive</button><a id="downloadData" class="primary" download>Download ZIP</a></div>
+</section>
+</dialog>
+<script src="/static/app.js"></script><script src="/static/metrics.js"></script><script src="/static/datasets.js"></script></body></html>

@@ -2,6 +2,7 @@ import hashlib
 import asyncio
 import groq_provider
 import knowledge
+import dataset_api
 import observability as obs
 from evaluation import evaluate
 from simulator import Scenario, replay
@@ -32,6 +33,7 @@ DB = os.getenv("RELAY_DB", str(ROOT / "relay.db"))
 knowledge.database = lambda: DB
 app = FastAPI(title="Relay • Local incident desk")
 app.include_router(groq_provider.router)
+app.include_router(dataset_api.router)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1","testserver"])
 app.mount("/static", StaticFiles(directory=ROOT/"static"), name="static")
 
