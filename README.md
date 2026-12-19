@@ -27,7 +27,7 @@ Try a PNG or JPEG screenshot on Windows with an installed OCR language, or uploa
 
 FastAPI serves a static browser interface and the API at /docs. LangGraph runs six steps in triage.py. The first matching signature selects a hypothesis and checklist. Findings are preliminary. Only explicitly labeled suspected commits are recorded. The approval simulation records a decision in SQLite and has no executor. SQLite stores evidence, chats and review history in plaintext in relay.db. Set RELAY_DB to change the path or RELAY_EMPTY=1 before first startup to skip demo seeding.
 
-The local question handler supports causes, evidence, changes, impact, next checks and incident lookups. Similar incidents use hybrid ranking over saved evidence, excluding the current incident. For optional model chat, set RELAY_MODEL to the model name served by a local OpenAI-compatible endpoint on 127.0.0.1 port 8000 before starting the server. This sends the selected findings, record context, question and recent chat to that endpoint. The fine-tuning CLI is separate from model serving. Adapter routing is future work.
+The local question handler supports causes, evidence, changes, impact, next checks and incident lookups. Similar incidents use hybrid ranking over saved evidence, excluding the current incident. For optional model chat, set RELAY_MODEL to the model name served by a local OpenAI-compatible endpoint on 127.0.0.1 port 8000 before starting the server. This sends the selected findings, record context, question and recent chat to that endpoint. The fine-tuning CLI is separate from model serving. See Phase 7 for adapter routing.
 
 ## Alertmanager test
 
@@ -129,3 +129,42 @@ Both full runs target the same pinned Qwen2.5-7B-Instruct revision, rank 16 and 
 Open Training data, select the matching release and expand Fine-tuning runs. Refresh runs to see step counts, status and validation scores. Each local .runs directory includes status.json. Successful runs include a PEFT adapter folder and tokenizer files. A run is tied to the full ZIP digest. The training and application environments share this folder without loading PyTorch into the web server.
 
 The trainer verifies the ZIP, renders model-specific chat templates, and checks that the loss mask covers only assistant tokens. Baseline scores use the same base precision as the corresponding adapter. Validation loss and next-token accuracy use the correct preceding tokens. They cannot measure complete JSON output quality. Use --generate to compare greedy outputs against the schema and expected JSON. Malformed answers count as misses. For safety verification, check false passes alongside invalid outputs. No generated answer can approve an infrastructure change.
+
+## Phase 7 · Shared model inference
+
+Open **Observability → Inference** to inspect local adapters, quality checks and benchmark timings. GET /api/inference exposes the same summary. Live specialist routing is off by default. General chat uses rules unless a local base model or Groq is selected. When both are configured, the optional Groq fallback applies to local chat failures only. Changing incidents clears cloud consent. No automatic cloud fallback exists for adapter calls, replay or benchmarking.
+
+### Local CPU benchmark
+
+In the training environment, supply the folder names of the two completed runs from .runs and the exact Phase 5 ZIP used to train them. The example uses the PowerShell variables from Phase 6.
+
+~~~powershell
+$a = Read-Host "Adapter A run folder name"
+$b = Read-Host "Adapter B run folder name"
+& $train serve_adapters.py cpu --a $a --b $b --archive $data --rows 4
+& $train serve_adapters.py plan --a $a --b $b
+~~~
+
+The CPU comparison loads one unquantized SmolLM2 trial base and both PEFT adapters. This differs from the NF4 base used during A's training. The benchmark decodes validation prompts in pairs (A, A, B, B), measures adapter selection separately from end-to-end request time and writes aggregate metrics and numeric samples into .runs/benchmarks. The first request is separate. Different prompt and output lengths affect timings. Do not interpret the difference between the two request medians as the cost of an adapter switch. Response validity and exact matches are distinct from transport errors.
+
+### Linux GPU serving
+
+Use a separate Linux GPU environment with a compatible vLLM installation. Keep the training environment separate. Run Relay, the launcher and benchmark on the same trusted host with the same project folder and local artifacts. Supply A_RUN, B_RUN and ARCHIVE as environment variables containing the two training folder names and ZIP path. Run the launcher from the application environment with the vllm executable available on PATH.
+
+~~~bash
+python serve_adapters.py plan --a "$A_RUN" --b "$B_RUN"
+python serve_adapters.py serve --a "$A_RUN" --b "$B_RUN"
+~~~
+
+The launcher checks the two training records, pinned base model revision, LoRA ranks, weight checksums and common dataset digest. It registers both adapters with names derived from the configuration and weight contents. It binds to 127.0.0.1:8000. Use a second terminal for qualification. The client checks /v1/models and posts each prompt to /v1/chat/completions, selecting the adapter by its registered model ID. Only end-to-end latency is available through this API.
+
+~~~bash
+python serve_adapters.py vllm --a "$A_RUN" --b "$B_RUN" --archive "$ARCHIVE" --rows 256
+export RELAY_ADAPTER_A="$A_RUN" RELAY_ADAPTER_B="$B_RUN"
+export RELAY_MODEL="Qwen/Qwen2.5-7B-Instruct"
+python -m uvicorn app:app --host 127.0.0.1 --port 8791
+~~~
+
+Relay allows only full-profile pairs with the latest matching vLLM report, 256 validation samples per adapter, all schema-valid, zero request failures, at least 90 percent exact matches on each task and no false passes on negative safety cases. These are initial conservative thresholds, not a production certification. Running a shorter benchmark for the same pair invalidates the previous qualification until a complete passing run. The local filesystem and loopback server are trusted. Never expose the server directly to the public internet.
+
+Adapter A may classify otherwise unknown signals. A predicted service must agree with the incident. Only the rules extract commit attribution. Adapter B can withhold a proposal, never grant permission. Current checklist proposals have no verified rollback or prechecks and an unsupported PASS is rejected. If a specialist is unavailable or returns malformed JSON the rules remain in effect. Remediation stays simulated.

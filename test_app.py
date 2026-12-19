@@ -6,7 +6,7 @@ import app
 def client(tmp_path,monkeypatch):
     monkeypatch.setattr(app,"DB",str(tmp_path/"test.db"))
     monkeypatch.delenv("RELAY_MODEL",raising=False)
-    for name in ("RELAY_LANGSMITH","RELAY_LOKI_URL","RELAY_GIT_REPO"):
+    for name in ("RELAY_LANGSMITH","RELAY_LOKI_URL","RELAY_GIT_REPO","RELAY_ADAPTER_A","RELAY_ADAPTER_B"):
         monkeypatch.delenv(name,raising=False)
     monkeypatch.setenv("RELAY_EMPTY","1")
     monkeypatch.setenv("RELAY_WEBHOOK_TOKEN","test")

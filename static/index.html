@@ -26,7 +26,9 @@
 </section>
 <article>
 <div class="chathead"><span data-icon="spark"></span> Ask Relay <small id="mode"></small></div>
-<label id="cloud" hidden><input type="checkbox" id="useGroq"> Use Groq for this incident <small>Shares findings, matched document excerpts, tool results and recent chat with Groq when you send a question.</small></label>
+<div id="cloud" hidden><label><input type="checkbox" id="useGroq"> Use Groq for this incident</label>
+<label id="ifLocal" hidden><input type="checkbox" id="fallback"> Use Groq only if local chat fails</label>
+<small>Either option allows sharing findings, document excerpts, tool results and recent chat with Groq.</small></div>
 <div id="scroll"><div id="chat"></div><div id="suggest"></div></div>
 <form id="ask"><textarea rows="2" placeholder="Ask about this incident…" aria-label="Question" required maxlength="1200"></textarea><button class="primary" aria-label="Send question"><span data-icon="send"></span></button></form>
 </article>
@@ -83,7 +85,7 @@
 <div id="notice" role="alert" hidden></div><div id="paper"></div>
 <dialog id="metrics">
 <div class="libhead"><h2>Observability</h2><button id="closeMetrics" aria-label="Close observability">✕</button></div>
-<div class="tabs" id="metricsTabs"><button class="selected">Live runs</button><button>Replay evaluation</button></div>
+<div class="tabs" id="metricsTabs"><button class="selected">Live runs</button><button>Inference</button><button>Replay evaluation</button></div>
 <div class="metricActions"><small id="metricNote"></small><button id="refreshMetrics">Refresh</button><button class="primary" id="evaluate" hidden>Run replays</button></div>
 <div id="numbers"></div><div id="traces"></div>
 </dialog>

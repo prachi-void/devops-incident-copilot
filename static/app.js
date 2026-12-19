@@ -38,12 +38,13 @@ async function select(id){
  const ticket=++serial
  const next=await api('incidents/'+id)
  if(ticket!==serial)return
- item=next;tab=0;$('#ask').reset();$('#useGroq').checked=false;mode();render()
+ item=next;tab=0;$('#ask').reset();$('#useGroq').checked=false;$('#fallback').checked=false;mode();render()
 }
 const block=(title,key,body)=>'<section class="card"><h2>'+icon(key)+title+'</h2>'+body+'</section>'
 function overview(r){
  return block('Likely cause','scope','<p>'+esc(r.hypothesis)+'</p><div class="snippet">'+r.findings.slice(-3).map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>')+
- tools(r)+block('Diagnostic checklist','book','<ol>'+r.checks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>')+
+ tools(r)+(Object.keys(r.advice||{}).length?block('Adapter review','spark',Object.entries(r.advice).map(([k,v])=>'<p>'+esc(k)+' · '+esc(v)+'</p>').join('')):'')+
+ block('Diagnostic checklist','book','<ol>'+r.checks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>')+
  block('Remediation review','shield','<p>'+esc(r.proposal||r.review)+'</p><small>Simulation only. No infrastructure changes.</small>'+
  (r.proposal && r.status==='Open'?'<div class="buttons"><button data-choice="no">Reject</button><button class="primary" data-choice="yes">Approve simulation</button></div>':'') )
 }
@@ -92,7 +93,7 @@ $('#ask').onsubmit=async e=>{
  if(!question||input.disabled)return
  input.disabled=true;$('#ask button').disabled=true;$('#mode').textContent=$('#useGroq').checked?'Asking Groq…':'Checking…'
  try{
- const result=await api('incidents/'+id+'/chat',{question,groq:$('#useGroq').checked})
+ const result=await api('incidents/'+id+'/chat',{question,groq:$('#useGroq').checked,fallback:$('#fallback').checked})
  if(item.id===id){input.value='';item=result;render()}
  }catch(e){error(e)}finally{input.disabled=false;$('#ask button').disabled=false;input.focus();mode()}
 }
@@ -133,11 +134,14 @@ function mode(){
  $('#mode').textContent=$('#useGroq').checked?'Groq':provider?.mode||'Local rules'
  suggestions()
 }
-$('#useGroq').onchange=mode
+$('#useGroq').onchange=()=>{$('#fallback').checked=false;mode()}
+$('#fallback').onchange=()=>{$('#useGroq').checked=false;mode()}
 async function settings(){
  provider=await api('status')
  $('#provider').textContent=provider.groq?'Groq connected':'Connect Groq'
  $('#cloud').hidden=!provider.groq
+ $('#ifLocal').hidden=provider.mode!=='Local model'
+ $('#fallback').checked=false
  $('#useGroq').checked=false
  $('#model').textContent='Model · '+provider.model
  $('#entry').hidden=provider.groq;$('#connected').hidden=!provider.groq
