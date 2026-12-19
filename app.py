@@ -1,4 +1,8 @@
 import hashlib
+from contextlib import asynccontextmanager
+import telemetry
+from prometheus_client import start_http_server, CONTENT_TYPE_LATEST
+from fastapi import Response
 import access
 import asyncio
 import groq_provider
@@ -36,7 +40,21 @@ from triage import clean, workflow
 ROOT = Path(__file__).parent
 DB = os.getenv("RELAY_DB", str(ROOT / "relay.db"))
 knowledge.database = lambda: DB
-app = FastAPI(title="Relay • Local incident desk",dependencies=[Depends(access.authorize)])
+
+@asynccontextmanager
+async def lifespan(app):
+    listener=None
+    if os.getenv("RELAY_METRICS_BIND"):
+        listener,_=start_http_server(9464,addr=os.environ["RELAY_METRICS_BIND"],registry=telemetry.registry)
+    try:
+        yield
+    finally:
+        if listener:
+            listener.shutdown()
+            listener.server_close()
+
+
+app = FastAPI(lifespan=lifespan,title="Relay • Local incident desk",dependencies=[Depends(access.authorize)])
 app.state.database=lambda:DB
 app.include_router(access.router)
 app.include_router(groq_provider.router)
@@ -49,11 +67,14 @@ async def local_only(request: Request, call_next):
     origin = request.headers.get("origin")
     if request.method != "GET" and origin and origin != str(request.base_url).rstrip("/"):
         return JSONResponse({"detail":"Cross-origin write denied"},403)
+    token=telemetry.parent.set(request.headers.get("traceparent"))
     try:
         response = await call_next(request)
     except Exception:
         await run_in_threadpool(access.finish,request,500)
         raise
+    finally:
+        telemetry.parent.reset(token)
     await run_in_threadpool(access.finish,request,response.status_code)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -353,6 +374,11 @@ def review(i:str,d:Decision,request:Request):
 def status():
     return {"mode":"Local model" if os.getenv("RELAY_MODEL") else "Local rules",
             "groq":groq_provider.connected(), "model":groq_provider.MODEL}
+
+@app.get("/api/metrics")
+def prometheus():
+    return Response(telemetry.snapshot(),headers={"Content-Type":CONTENT_TYPE_LATEST})
+
 
 @app.get("/api/monitoring")
 def monitoring():

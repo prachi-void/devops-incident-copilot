@@ -48,7 +48,7 @@ function drawMetrics(){
    const left=Math.min(100-width,step.offset/(run.ms||1)*100)
    return '<div class="step"><span>'+esc(label)+(!step.ok?' · failed':'')+'</span><div><i class="'+(step.ok?step.category:'failed')+'" style="left:'+left+'%;width:'+width+'%"></i></div><small>'+duration(step.ms)+extra+'</small></div>'
   }).join('')
-  return '<details><summary>'+esc(run.incident||'Incomplete')+' · '+esc(run.kind)+' · '+duration(run.ms)+(run.ok?'':' · failed')+' <small>'+date(run.started)+'</small></summary>'+steps+'</details>'
+  return '<details><summary>'+esc(run.incident||'Incomplete')+' · '+esc(run.kind)+' · '+duration(run.ms)+(run.ok?'':' · failed')+' <small>'+date(run.started)+'</small></summary><small>Run '+esc(run.id)+(run.trace_id?' / Trace '+esc(run.trace_id):'')+'</small>'+steps+'</details>'
  }).join(''):'<p>Run a simulation or ask a question to capture your first trace.</p>')
 }
 async function loadMetrics(){

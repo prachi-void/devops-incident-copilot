@@ -36,7 +36,7 @@ POLICY={
                      "training_runs","preview","download","generate","validate"),ENGINEERS),
     "review":APPROVERS,
     **dict.fromkeys(("connect","disconnect","add_source","remove_source","users",
-                     "add_user","edit_user","audit"),ADMINS),
+                     "add_user","edit_user","audit","prometheus"),ADMINS),
 }
 LIMIT=threading.BoundedSemaphore(2)
 

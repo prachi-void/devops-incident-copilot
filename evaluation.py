@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from langsmith import tracing_context
 
 from observability import save
+import telemetry
 from triage import workflow
 
 CASES = [
@@ -44,6 +45,7 @@ def evaluate(path):
                     recall=sum(bool(c["rank"]) for c in relevant)/len(relevant),
                     mrr=sum(1/c["rank"] for c in relevant if c["rank"])/len(relevant))
         save(path,"evaluation",report)
+        telemetry.replay.labels("offline").set(report["accuracy"])
         return report
     finally:
         lock.release()

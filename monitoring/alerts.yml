@@ -1,0 +1,32 @@
+groups:
+  - name: relay
+    rules:
+      - alert: RelayScrapeDown
+        expr: up{job="relay"} == 0 or absent(up{job="relay"})
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Relay metrics unavailable for one minute. Check the process and scrape network.
+      - alert: RelayMcpFailures
+        expr: |
+          sum(increase(relay_steps_total{category="mcp",outcome="error"}[5m])) by (name)
+          / sum(increase(relay_steps_total{category="mcp"}[5m])) by (name) > 0.1
+          and sum(increase(relay_steps_total{category="mcp"}[5m])) by (name) >= 10
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: 'MCP tool {{ $labels.name }} failed over 10% of recent calls. Check the connector.'
+      - alert: RelaySlowInvestigations
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(relay_run_seconds_bucket{kind="investigation"}[5m]))) > 15
+          and sum(increase(relay_run_seconds_count{kind="investigation"}[5m])) >= 10
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Investigation p95 exceeds 15 seconds. Inspect model and MCP step timings.
+      - alert: RelayRunFailures
+        expr: sum(increase(relay_runs_total{outcome="error"}[5m])) >= 5
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: At least five Relay runs failed in five minutes. Review recent traces.

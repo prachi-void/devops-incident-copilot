@@ -11,6 +11,7 @@ import os
 import sqlite3
 from time import perf_counter
 import uuid
+import telemetry
 
 from langsmith import Client, tracing_context
 
@@ -30,11 +31,13 @@ def export(run):
         client.create_run(name="relay."+run["kind"], inputs={"incident":run["incident"]},
                           run_type="chain", id=run["id"], start_time=run["started"],
                           end_time=run["finished"], project_name=os.getenv("LANGSMITH_PROJECT","relay"),
-                          outputs={"duration_ms":run["ms"],"steps":run["steps"]},
+                          outputs={"duration_ms":run["ms"],"steps":run["steps"],"trace_id":run.get("trace_id")},
                           error=None if run["ok"] else "Run failed")
         export_state = "Sent"
+        telemetry.exports.labels("ok").inc()
     except Exception:
         export_state = "Export failed"
+        telemetry.exports.labels("error").inc()
 
 
 def save(path,kind,value):
@@ -65,6 +68,7 @@ def tracked(kind, database):
                 run.update(ms=round(1000*(perf_counter()-start),2),
                            finished=datetime.now(timezone.utc).isoformat())
                 if run["steps"] or not run["ok"]:
+                    telemetry.publish(run)
                     try:
                         save(database(),"run",run)
                         if enabled():
@@ -124,7 +128,7 @@ def usage(payload):
     step=current[1]["steps"][-1]
     counts=payload.get("usage") or {}
     n,m=counts.get("prompt_tokens"),counts.get("completion_tokens")
-    if type(n) is int and type(m) is int:
+    if type(n) is int and type(m) is int and min(n,m)>=0:
         step.update(input=n,output=m)
         try:
             rates=[float(os.environ[f"RELAY_{step['name'].upper()}_{side}_PER_MILLION"])

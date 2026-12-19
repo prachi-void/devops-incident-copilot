@@ -43,12 +43,19 @@ jobs:
           docker compose exec -T relay tesseract --version
           export RELAY_SMOKE_PASSWORD="$(openssl rand -hex 24)"
           incident=$(docker compose exec -T relay cat /data/relay.db.setup | python3 scripts/smoke_test.py --setup)
-          docker compose up --force-recreate --wait --wait-timeout 120
+          export RELAY_WEBHOOK_TOKEN="$(openssl rand -hex 24)"
+          export RELAY_GRAFANA_PASSWORD="$(openssl rand -hex 24)"
+          monitor() { docker compose -f compose.yaml -f compose.monitoring.yaml "$@"; }
+          monitor up -d --no-build prometheus grafana
+          monitor exec -T prometheus /bin/promtool check rules /etc/prometheus/alerts.yml
+          monitor up --force-recreate --wait --wait-timeout 120 relay
           python3 scripts/smoke_test.py --previous "$incident"
+          curl -fsS -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $RELAY_WEBHOOK_TOKEN" --data '{"alerts":[{"labels":{"service":"cart","alertname":"Check"},"startsAt":"2026-01-01T00:00:00Z"}]}' http://127.0.0.1:8791/api/webhooks/alertmanager >/dev/null
+          python3 scripts/check_monitoring.py
       - if: failure()
         run: docker compose logs --tail 60
       - if: always()
-        run: docker compose down --volumes
+        run: RELAY_GRAFANA_PASSWORD=cleanup docker compose -f compose.yaml -f compose.monitoring.yaml down --volumes
       - uses: azure/setup-helm@v4
         with:
           version: v3.19.0
