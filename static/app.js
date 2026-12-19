@@ -18,8 +18,10 @@ function error(e){
  ;($('dialog[open]')||document.body).append(n)
  n.textContent=e.message;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,5500)
 }
-async function api(url,body){
- const r=await fetch('/api/'+url,!body?{}:{method:'POST',...(body instanceof FormData?{body}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
+let identity
+async function api(url,body,method='POST'){
+ const r=await fetch('/api/'+url,!body?{}:{method,...(body instanceof FormData?{body}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
+ if(r.status===401 && identity)location.reload()
  const j=await r.json()
  if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Please check the supplied inputs.')
  return j
@@ -46,7 +48,7 @@ function overview(r){
  tools(r)+(Object.keys(r.advice||{}).length?block('Adapter review','spark',Object.entries(r.advice).map(([k,v])=>'<p>'+esc(k)+' · '+esc(v)+'</p>').join('')):'')+
  block('Diagnostic checklist','book','<ol>'+r.checks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>')+
  block('Remediation review','shield','<p>'+esc(r.proposal||r.review)+'</p><small>Simulation only. No infrastructure changes.</small>'+
- (r.proposal && r.status==='Open'?'<div class="buttons"><button data-choice="no">Reject</button><button class="primary" data-choice="yes">Approve simulation</button></div>':'') )
+ (r.proposal && r.status==='Open' && ['admin','approver'].includes(identity.role)?'<div class="buttons"><button data-choice="no">Reject</button><button class="primary" data-choice="yes">Approve simulation</button></div>':'') )
 }
 function timeline(r){
  return r.events.map(([t,v])=>'<p><small>'+date(t)+'</small><br>'+esc(v)+'</p>').join('')
@@ -171,7 +173,7 @@ $('#replay').onsubmit=async e=>{
  $('#filter').value='';await refresh();await select(result.incident);$('#lab').close()
  }catch(err){error(err)}finally{btn.disabled=false}
 }
-settings().then(refresh).catch(error);setInterval(()=>refresh().catch(error),15000)
+
 
 let lookupVersion=0
 async function lookup(){
@@ -184,7 +186,7 @@ async function lookup(){
  $('#searchStatus').textContent=docs.length?(docs.length+(query?' ranked matches · Hybrid search':' indexed sources')):'No matches found. Try a different phrase or filter.'
  $('#results').innerHTML=docs.map(d=>{
    const action=d.kind==='Incident'?'<button data-jump="'+esc(d.ref)+'">Open</button>':
-    d.origin==='Upload'?'<button data-remove="'+esc(d.ref)+'">Remove</button>':''
+    d.origin==='Upload' && identity.role==='admin'?'<button data-remove="'+esc(d.ref)+'">Remove</button>':''
    return '<section class="source">'+action+'<small>'+esc(d.kind)+' · '+esc(d.origin)+' · '+esc(d.ref)+
     (d.chunk?' · p.'+d.page+' · §'+d.chunk:'')+'</small><h3>'+esc(d.title)+'</h3>'+
     (d.text?'<p>'+esc(d.text)+'</p>':'')+'</section>'

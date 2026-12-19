@@ -41,7 +41,8 @@ jobs:
         run: |
           test "$(docker compose exec -T relay id -u)" = 10001
           docker compose exec -T relay tesseract --version
-          incident=$(python3 scripts/smoke_test.py)
+          export RELAY_SMOKE_PASSWORD="$(openssl rand -hex 24)"
+          incident=$(docker compose exec -T relay cat /data/relay.db.setup | python3 scripts/smoke_test.py --setup)
           docker compose up --force-recreate --wait --wait-timeout 120
           python3 scripts/smoke_test.py --previous "$incident"
       - if: failure()

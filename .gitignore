@@ -14,3 +14,4 @@ __pycache__/
 .training/
 .venv-train/
 .runs/
+*.setup

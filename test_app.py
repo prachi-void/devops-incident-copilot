@@ -1,4 +1,6 @@
 import pytest
+import secrets
+import access
 from fastapi.testclient import TestClient
 import app
 
@@ -11,7 +13,10 @@ def client(tmp_path,monkeypatch):
     monkeypatch.setenv("RELAY_EMPTY","1")
     monkeypatch.setenv("RELAY_WEBHOOK_TOKEN","test")
     app.init()
-    return TestClient(app.app)
+    browser=TestClient(app.app)
+    body=dict(name="owner",password=secrets.token_urlsafe(20),code=access.code_path(app.DB).read_text())
+    assert browser.post("/api/auth/setup",json=body).is_success
+    return browser
 
 def test_upload_and_chat(client):
     r=client.post("/api/incidents",files={"file":("sample.log","payment-service HikariPool-1\npassword=bad\npool changed from 50 to 5")})

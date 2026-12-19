@@ -1,4 +1,5 @@
 import hashlib
+import access
 import asyncio
 import groq_provider
 import knowledge
@@ -21,7 +22,10 @@ from pathlib import Path
 
 import inference
 import yaml
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form, Header
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form, Header, Depends
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -32,7 +36,9 @@ from triage import clean, workflow
 ROOT = Path(__file__).parent
 DB = os.getenv("RELAY_DB", str(ROOT / "relay.db"))
 knowledge.database = lambda: DB
-app = FastAPI(title="Relay • Local incident desk")
+app = FastAPI(title="Relay • Local incident desk",dependencies=[Depends(access.authorize)])
+app.state.database=lambda:DB
+app.include_router(access.router)
 app.include_router(groq_provider.router)
 app.include_router(dataset_api.router)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1","testserver"])
@@ -43,11 +49,22 @@ async def local_only(request: Request, call_next):
     origin = request.headers.get("origin")
     if request.method != "GET" and origin and origin != str(request.base_url).rstrip("/"):
         return JSONResponse({"detail":"Cross-origin write denied"},403)
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        await run_in_threadpool(access.finish,request,500)
+        raise
+    await run_in_threadpool(access.finish,request,response.status_code)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Cache-Control"] = "no-store"
     return response
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request:Request,exc):
+    if request.url.path.startswith("/api/auth/"):
+        return JSONResponse({"detail":"Use a 2–48 character username and a 12–256 character password. Check the other fields."},422)
+    return await request_validation_exception_handler(request,exc)
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -82,6 +99,7 @@ def create(raw, service="", source="Manual", priority="", key=None):
     return result
 
 def init():
+    access.initialize(DB)
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute("create table if not exists incidents(id integer primary key, fingerprint text unique, data text)")
         if db.execute("select count(*) from incidents").fetchone()[0] or os.getenv("RELAY_EMPTY"):
@@ -103,7 +121,10 @@ def get(i, change=None):
             raise HTTPException(404,"Unknown incident")
         item=json.loads(row[0])
         if change:
+            already_reviewed="decision_by" in item
             change(item)
+            if not already_reviewed and "decision_by" in item:
+                access.record(db,item["decision_by"],"review",item["id"]+" · "+item["status"],200)
             db.execute("update incidents set data=? where id=?",(json.dumps(item),int(i[4:])))
         return item
 
@@ -233,10 +254,11 @@ class Batch(BaseModel):
     alerts:list[Alert]=Field(min_length=1,max_length=50)
 
 @app.post("/api/webhooks/alertmanager")
-def webhook(batch:Batch, authorization:str=Header("")):
+def webhook(batch:Batch, request:Request, authorization:str=Header("")):
     token=os.getenv("RELAY_WEBHOOK_TOKEN")
     if not token or not secrets.compare_digest(authorization.encode(), ("Bearer "+token).encode()):
         raise HTTPException(403,"Missing or invalid webhook token")
+    request.state.actor="Alertmanager"
     ids=[]
     for a in batch.alerts:
         if a.status!="firing":
@@ -316,13 +338,16 @@ class Decision(BaseModel):
     approve:bool
 
 @app.post("/api/incidents/{i}/review")
-def review(i:str,d:Decision):
+def review(i:str,d:Decision,request:Request):
     def update(item):
         if not item["proposal"] or item["status"]!="Open":
             raise HTTPException(409,"No pending simulation")
         item["status"]="Simulated" if d.approve else "Rejected"
-        item["events"].append([now(),item["status"]+" · No infrastructure changed"])
-    return get(i,update)
+        item["decision_by"]=request.state.actor
+        item["events"].append([now(),item["status"]+" by "+request.state.actor+" · No infrastructure changed"])
+    result=get(i,update)
+    request.state.logged=True
+    return result
 
 @app.get("/api/status")
 def status():

@@ -9,6 +9,23 @@ python -m venv .venv
 .\start.cmd
 ```
 
+## Workspace access
+
+On first launch select relay.db.setup beside the database in the sign-in form, or paste its contents into Setup code. Choose a username and a password of at least 12 characters. The first account is the administrator. Relay removes the setup file after registration. Existing incidents stay in the shared workspace. A custom RELAY_DB uses the same path with .setup appended.
+
+For Docker Compose read the code locally with `docker compose exec -T relay cat /data/relay.db.setup`. For the default Helm release use `kubectl -n relay exec relay-desk-0 -- cat /data/relay.db.setup`. Keep this code private.
+
+Open your account in the sidebar to sign out or change your password. Administrators can create members, change roles, disable accounts and inspect audit history.
+
+| Role | Access |
+| --- | --- |
+| Viewer | Read all incidents, evidence, chat history, knowledge and monitoring |
+| Engineer | Viewer access plus incident intake, chat, simulations, replays and training data |
+| Approver | Viewer access plus approving or rejecting proposed simulations |
+| Admin | All actions including managing users, Groq and knowledge uploads |
+
+Sessions use an HTTP-only cookie with a one-hour lifetime. Sign in again after a server restart. Changing roles or disabling a member revokes their sessions. Password changes revoke previous sessions. Use one worker. Set RELAY_SECURE_COOKIE=1 for HTTPS. The local SQLite audit history records actions, actors, outcomes and selected targets, including reviews. It shares the database trust boundary. There is no tenant isolation or automatic password recovery. The alert webhook still uses its separate bearer token.
+
 ## Try an investigation
 
 Choose the payment-service demo. Ask “What changed?” or “What should I check next?” Select Evidence for the input and Timeline for the events. Choose Print / PDF and select Save as PDF in the browser. JSON includes chat and evidence.
@@ -38,7 +55,7 @@ $body = '{"alerts":[{"status":"firing","startsAt":"2026-12-19T10:30:00Z","labels
 Invoke-RestMethod -Uri http://127.0.0.1:8791/api/webhooks/alertmanager -Method Post -Headers @{Authorization="Bearer $env:RELAY_WEBHOOK_TOKEN"} -ContentType application/json -Body $body
 ```
 
-The incident list refreshes every 15 seconds. Identical labels and startsAt are deduplicated. Resolved notifications are ignored. The webhook is for local testing. Keep the app on loopback with trusted inputs only. There is no user authentication or production isolation.
+The incident list refreshes every 15 seconds. Identical labels and startsAt are deduplicated. Resolved notifications are ignored. The webhook is for local testing. Keep the app on loopback with trusted inputs only.
 
 ## Tests
 
@@ -46,7 +63,7 @@ Run `python -m pytest -q` with dependencies installed. The tests use temporary d
 
 ## Groq
 
-Click Connect Groq and enter your API key in the local password field. A short test completion verifies connectivity. The key is shared by this single-user backend process and is never intentionally written to SQLite or browser storage. Restart or disconnect to discard it. Alternatively set GROQ_API_KEY before startup. An environment key reloads on restart. GROQ_MODEL defaults to openai/gpt-oss-20b.
+Click Connect Groq and enter your API key in the local password field. A short test completion verifies connectivity. The key is shared by this workspace process and is never intentionally written to SQLite or browser storage. Restart or disconnect to discard it. Alternatively set GROQ_API_KEY before startup. An environment key reloads on restart. GROQ_MODEL defaults to openai/gpt-oss-20b.
 
 After connecting, check Use Groq for this incident and choose Analyze with Groq. Changing incidents resets this option. A question sends selected incident fields, findings, tool outputs (including retrieved document excerpts and any Git patch), up to six recent chat messages and the question to Groq. Review data first. Redaction is best effort. Responses are saved with the chat. Historical incident searches stay local. Groq cannot execute actions. Keep the server private on loopback.
 
@@ -173,7 +190,7 @@ Adapter A may classify otherwise unknown signals. A predicted service must agree
 
 With a Linux Docker engine and Compose v2, run `docker compose up --build --wait` and open http://127.0.0.1:8791. If the native app already uses that port, set `$env:RELAY_PORT="8792"` in PowerShell first and open port 8792. Use `docker compose down` to stop the stack while keeping the named volume.
 
-The default starts with an empty incident list. Select Run simulation to create an incident. SQLite, uploaded knowledge, generated datasets and run reports share the /data volume. Existing workstation files are excluded from the build. Back up this volume before upgrades. Deleting the volume deletes its data. No user authentication is provided. Keep the port on loopback and use trusted inputs.
+The default starts with an empty incident list. Select Run simulation to create an incident. SQLite, uploaded knowledge, generated datasets and run reports share the /data volume. Existing workstation files are excluded from the build. Back up this volume before upgrades. Deleting the volume deletes its data. Keep the port on loopback and use trusted inputs.
 
 The runtime runs one non-root worker with read-only application files. The image contains the verified ONNX models and English Tesseract OCR. GPU training and vLLM remain separate. Optional GROQ_API_KEY, GROQ_MODEL and RELAY_WEBHOOK_TOKEN come from the local environment. Keep secrets out of the image, repository and logs.
 
@@ -195,4 +212,4 @@ kubectl --context kind-relay-dev -n relay port-forward service/relay-desk 8791:8
 
 Open http://127.0.0.1:8791. To choose another local port, change the first number in the port-forward command. For a different cluster, supply an existing trusted context and namespace to scripts/deploy.sh. Set image.repository and image.digest to a private image you have already published. The chart defaults to the local image. Provide registry authentication through imagePullSecrets and an optional pre-existing application Secret through existingSecret. That Secret may contain GROQ_API_KEY and RELAY_WEBHOOK_TOKEN. Do not put secret values in the chart.
 
-The Helm deployment uses a single StatefulSet pod, a headless internal service and a 5 GiB ReadWriteOnce claim. It requires a default storage class or a storage.storageClass value. The default ingress-deny NetworkPolicy requires a supporting network plugin. Use a trusted cluster with restricted port-forward permissions. Relay does not implement multi-user authorization. Do not expose it through a public ingress. The deployment script waits for readiness and requests automatic rollback on failed upgrades. For manual recovery inspect Helm history, select a known-good revision and back up the data before rolling back. Helm rollbacks do not restore SQLite data. Uninstalling the release normally leaves the StatefulSet claim behind. Deleting the namespace or kind cluster can destroy that data.
+The Helm deployment uses a single StatefulSet pod, a headless internal service and a 5 GiB ReadWriteOnce claim. It requires a default storage class or a storage.storageClass value. The default ingress-deny NetworkPolicy requires a supporting network plugin. Use a trusted cluster with restricted port-forward permissions. Do not expose it through a public ingress. The deployment script waits for readiness and requests automatic rollback on failed upgrades. For manual recovery inspect Helm history, select a known-good revision and back up the data before rolling back. Helm rollbacks do not restore SQLite data. Uninstalling the release normally leaves the StatefulSet claim behind. Deleting the namespace or kind cluster can destroy that data.

@@ -31,7 +31,8 @@ connect() {
   return 1
 }
 connect
-incident=$(python3 scripts/smoke_test.py --base http://127.0.0.1:18791)
+export RELAY_SMOKE_PASSWORD="$(openssl rand -hex 24)"
+incident=$(k exec relay-desk-0 -- cat /data/relay.db.setup | python3 scripts/smoke_test.py --base http://127.0.0.1:18791 --setup)
 kill "$forward"
 wait "$forward" || true
 forward=""

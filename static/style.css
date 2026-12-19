@@ -1,4 +1,23 @@
 *{box-sizing:border-box}
+body.locked{display:block}
+.locked aside,.locked main,body:not([data-role=admin]) :is(#provider,#uploadBox),
+body:is([data-role=viewer],[data-role=approver]) :is(#new,#simulate,#openData,#ask,#suggest,#cloud,#evaluate){display:none!important}
+#gate:not([hidden]){min-height:100dvh;display:grid;place-items:center;padding:18px;background:linear-gradient(135deg,#e2f4ef,#f6f9fb 62%)}
+#signin{width:min(420px,100%);min-width:0;padding:clamp(18px,5vw,36px);border-radius:18px;background:white;border:1px solid var(--line);box-shadow:0 20px 60px #18443c12}
+#signin .brand{color:var(--teal)}
+#signin label,#accountPanel form label{display:grid;gap:4px;font-weight:600;margin:14px 0}
+#signin input,#accountPanel form input{width:100%;min-width:0;font-weight:400}
+#signin button{width:100%;margin-top:8px}
+#loginError{color:#a02a29;margin-top:8px}
+#account,#accountPanel{overflow-wrap:anywhere}
+#accountPanel{width:min(580px,95vw)}
+#accountPanel details{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+#accountPanel summary{cursor:pointer;font-weight:600;color:var(--teal)}
+.member{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.member b{flex:1}
+#history p{padding-bottom:8px;border-bottom:1px solid var(--line)}
+#feedback{position:sticky;bottom:0;background:white;color:var(--teal)}
+@media(max-width:670px){aside #account{grid-column:1/-1}}
 :root{--ink:#192a32;--muted:#62727e;--line:#dfe6e8;--teal:#006a5e;--wash:#e2f4ef}
 body{margin:0;font:14px/1.55 "Segoe UI",Arial,sans-serif;color:var(--ink);display:grid;grid-template-columns:252px minmax(0,1fr);background:#fbfcfc}
 button,input,textarea{font:inherit;color:inherit}button,input,textarea,dialog,.search{border:1px solid var(--line);background:white;border-radius:9px;padding:9px 13px}
