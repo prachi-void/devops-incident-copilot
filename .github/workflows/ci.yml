@@ -48,3 +48,26 @@ jobs:
         run: docker compose logs --tail 60
       - if: always()
         run: docker compose down --volumes
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - name: Lint and render Kubernetes manifests
+        run: |
+          helm lint --strict deploy/relay
+          mkdir -p dist
+          helm template relay deploy/relay --namespace relay > dist/relay.yaml
+          helm package deploy/relay --destination dist
+      - name: Install verified kind binary
+        run: |
+          base=https://github.com/kubernetes-sigs/kind/releases/download/v0.27.0
+          curl --fail --retry 3 -LsS "$base/kind-linux-amd64" -o kind-linux-amd64
+          echo "a6875aaea358acf0ac07786b1a6755d08fd640f4c79b7a2e46681cc13f49a04b  kind-linux-amd64" | sha256sum -c -
+          install -m 755 kind-linux-amd64 "$RUNNER_TEMP/kind"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Deploy to a temporary Kubernetes cluster and verify pod recovery
+        run: bash scripts/kind-check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-kubernetes
+          path: dist/
+          retention-days: 7

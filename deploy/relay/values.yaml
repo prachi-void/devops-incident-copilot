@@ -1,0 +1,18 @@
+image:
+  repository: relay
+  tag: local
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+existingSecret: ""
+storage:
+  size: 5Gi
+  storageClass: ""
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+networkPolicy: true
