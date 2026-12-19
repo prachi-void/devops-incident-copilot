@@ -97,6 +97,11 @@
 </form>
 <div id="dataMessage" role="status"></div>
 <section id="dataView" hidden>
+<details id="trainRuns"><summary>Fine-tuning runs</summary>
+<p>Completion loss and next-token accuracy use the expected answer so far. Lower loss is better. Only decoded examples measure complete answers.</p>
+<div id="runResults"></div>
+<div class="buttons"><button id="refreshRuns">Refresh runs</button></div>
+</details>
 <div class="tabs" id="adapterTabs"><button class="selected">A · Log normalizer</button><button>B · Safety verifier</button></div>
 <div id="splits"></div>
 <details id="dataChecks"><summary>Validation and label counts</summary><div></div></details>

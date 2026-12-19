@@ -5,6 +5,26 @@
  const path=()=> 'datasets/'+encodeURIComponent(release.value)
  const file=s=>manifest.files['adapter_'+adapter+'/'+s+'.jsonl']
  const report=e=>{message.textContent=e.message}
+ async function listRuns(){
+  const current=path()
+  const runs=await api(current+'/runs')
+  if(current!==path())return
+  const accuracy=x=>x==null?'—':(x*100).toFixed(1)+'%'
+  const details=m=>m?esc(m.loss)+' · '+accuracy(m.token_accuracy):'—'
+  const generated=(m,key)=>m?.generation?esc(m.generation[key])+'/'+esc(m.generation.examples):'—'
+  $('#runResults').innerHTML=runs.map(r=>
+   '<section class="source"><span class="pill status">'+esc(r.stage)+'</span> <b>'+esc(r.method)+' · Adapter '+esc(r.adapter.toUpperCase())+'</b>'+
+   '<p>'+esc(r.base)+' · '+esc(r.profile)+' · '+esc(r.device||'Preparing')+' · '+esc(r.step||0)+' steps</p>'+
+   '<small>'+esc(r.run)+' · '+esc(r.train_rows||0)+' training rows · '+esc(r.validation_rows||0)+' validation rows</small>'+
+   (r.error?'<p>'+esc(r.error)+' · Check training console</p>':'')+
+   '<div class="labelCount">Baseline · loss / accuracy <b>'+details(r.baseline)+'</b></div>'+
+   '<div class="labelCount">Adapter · loss / accuracy <b>'+details(r.adapted)+'</b></div>'+
+   (r.baseline?.generation?['schema_valid','exact'].map((key,i)=>
+    '<div class="labelCount">'+(i?'Exact JSON':'Schema valid')+' · baseline → adapter <b>'+generated(r.baseline,key)+' → '+generated(r.adapted,key)+'</b></div>').join(''):'')+
+   '</section>').join('')||'<p>No runs for this release. Start a training profile using finetune.py.</p>'
+  $('#trainRuns summary').textContent='Fine-tuning runs · '+runs.length
+ }
+ $('#refreshRuns').onclick=()=>listRuns().catch(report)
  async function example(){
   const ticket=++version
   const sample=await api(path()+'/preview?adapter='+adapter+'&split='+split+'&row='+row)
@@ -35,6 +55,8 @@
   const data=await api(path())
   if(ticket!==version)return
   manifest=data
+  $('#runResults').replaceChildren()
+  listRuns().catch(report)
   $('#seed').value=data.seed
   $('#dataView').hidden=false
   $('#downloadData').href='/api/'+path()+'/download'

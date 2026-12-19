@@ -16,6 +16,7 @@ router=APIRouter(prefix="/api/datasets")
 FOLDER=Path(__file__).parent/".training"
 NAME=re.compile(r"relay-v\d{1,3}-\d{1,6}-[a-f0-9]{12}\.zip")
 building=Lock()
+RUNS=Path(__file__).parent/".runs"
 
 
 class Settings(BaseModel):
@@ -53,6 +54,24 @@ def generate(settings:Settings):
 def summary(name:str):
     with ZipFile(checked(name)) as src:
         return json.loads(src.read("manifest.json"))
+
+
+@router.get("/{name}/runs")
+def training_runs(name:str):
+    checksum=digest(checked(name).read_bytes())
+    result=[]
+    for status in sorted(RUNS.glob("*/status.json"),reverse=True):
+        if status.is_symlink() or status.parent.is_symlink():
+            continue
+        try:
+            row=json.loads(status.read_text(encoding="utf8"))
+        except (ValueError,OSError):
+            continue
+        if isinstance(row,dict) and row.get("archive_sha256")==checksum:
+            result.append({**row,"run":status.parent.name})
+        if len(result)==30:
+            break
+    return result
 
 
 @router.post("/{name}/verify")

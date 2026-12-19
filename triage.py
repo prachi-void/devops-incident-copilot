@@ -3,39 +3,7 @@ from observability import measured
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 
-# Signature, incident label, hypothesis, diagnostic checks, simulated proposal.
-BOOK = [
-    (r"HikariPool|connection pool (exhaust|timeout)", "Database connection pool exhaustion",
-     "Requests timed out waiting for database connections. Pool capacity, slow queries and leaked connections are possible causes.",
-     ["Compare active connections with the pool limit.", "Check database capacity and slow queries.", "Compare pool settings with the last healthy release."],
-     "Review restoring the previous pool configuration after capacity checks."),
-    (r"OOMKilled|OutOfMemoryError|out of memory", "Container memory exhaustion",
-     "Memory pressure may have terminated the process. Check the container limit and node pressure before attributing it to a leak.",
-     ["Compare peak working set with the memory limit.", "Inspect prior container termination and node events.", "Compare allocations across releases."],
-     "Prepare a memory limit adjustment only if capacity and usage justify it."),
-    (r"ImagePullBackOff|ErrImagePull", "Container image pull failure",
-     "The workload could not fetch its image. The image reference or registry access may be incorrect.",
-     ["Read pod events for the registry response.", "Verify the image digest and pull permissions."],
-     "Review a return to the last verified image digest."),
-    (r"CrashLoopBackOff", "Repeated container crashes",
-     "The container repeatedly exits. The restart state alone does not explain why.",
-     ["Inspect the previous container logs and exit code.", "Compare startup probes and required settings with the healthy revision."],
-     "Review reverting the latest deployment if the failure began with that revision."),
-    (r"RedisConnection|connection refused|ECONNREFUSED", "Dependency connection refused",
-     "The client could not establish a connection to a dependency. The listener, endpoint or network path may be unavailable.",
-     ["Verify dependency health and endpoints.", "Compare service ports and recent configuration changes."],
-     "Review restoring the last healthy dependency endpoint."),
-    (r"HighErrorRate|HTTP[/\d.]* 5\d\d|5xx|bad gateway", "Elevated HTTP errors",
-     "Requests are failing. The available signal does not isolate the failing component.",
-     ["Compare errors across routes and upstream services.", "Inspect dependency health and deployment history."],
-     "Prepare a rollback review only if the failing release is isolated."),
-    (r"latency|timeout|timed out", "Request latency or timeout",
-     "Slow responses may originate in the service or an upstream dependency.",
-     ["Compare latency across dependencies.", "Check request volume and resource saturation."],
-     "Review a scoped capacity change after identifying the bottleneck."),
-    (r".*", "Unclassified signal", "There is insufficient evidence to identify the failure.",
-     ["Collect the first error and surrounding logs.", "Check service health and recent changes."], "")
-]
+from runbooks import BOOK
 
 class State(TypedDict, total=False):
     live: bool

@@ -27,7 +27,7 @@ Try a PNG or JPEG screenshot on Windows with an installed OCR language, or uploa
 
 FastAPI serves a static browser interface and the API at /docs. LangGraph runs six steps in triage.py. The first matching signature selects a hypothesis and checklist. Findings are preliminary. Only explicitly labeled suspected commits are recorded. The approval simulation records a decision in SQLite and has no executor. SQLite stores evidence, chats and review history in plaintext in relay.db. Set RELAY_DB to change the path or RELAY_EMPTY=1 before first startup to skip demo seeding.
 
-The local question handler supports causes, evidence, changes, impact, next checks and incident lookups. Similar incidents use hybrid ranking over saved evidence, excluding the current incident. For optional model chat, set RELAY_MODEL to the model name served by a local OpenAI-compatible endpoint on 127.0.0.1 port 8000 before starting the server. This sends the selected findings, record context, question and recent chat to that endpoint. Training and adapter routing are future work.
+The local question handler supports causes, evidence, changes, impact, next checks and incident lookups. Similar incidents use hybrid ranking over saved evidence, excluding the current incident. For optional model chat, set RELAY_MODEL to the model name served by a local OpenAI-compatible endpoint on 127.0.0.1 port 8000 before starting the server. This sends the selected findings, record context, question and recent chat to that endpoint. The fine-tuning CLI is separate from model serving. Adapter routing is future work.
 
 ## Alertmanager test
 
@@ -95,8 +95,37 @@ The ZIP has adapter_a and adapter_b directories with train.jsonl, validation.jso
 | A · Normalize logs for QLoRA | 2,048 | 256 | 256 |
 | B · Review structured changes for LoRA | 2,048 | 256 | 256 |
 
-A distinguishes suspected revisions from build IDs and uses null for missing attribution or impact. B covers PASS, REQUIRE_REVISION, ESCALATE and BLOCK. PASS still requires human approval. The labels are synthetic policy examples, never execution permissions. Training weights are not produced in this phase.
+A distinguishes suspected revisions from build IDs and uses null for missing attribution or impact. B covers PASS, REQUIRE_REVISION, ESCALATE and BLOCK. PASS still requires human approval. The labels are synthetic policy examples, never execution permissions. This generator produces examples only.
 
 Eight services are assigned to training, one to validation and one to test. Signal wording is held out by split for A. Keep the two adapters on the same release. Combining seeds can mix held-out services into training. The templates repeat, especially for safety checks, so scores on these fixtures are not evidence of production readiness. Evaluate on independent, reviewed incidents before operational use.
 
 The API lists and creates releases at /api/datasets. For a release name, GET /api/datasets/{name} returns the manifest. Preview and download use GET on /preview and /download. POST /verify regenerates and compares every file using the current generator.
+
+## Phase 6 · Supervised adapter training
+
+Training runs in a separate Python environment. Keep the app environment intact. With Python 3.12 on Windows, use these PowerShell commands from the project folder.
+
+~~~powershell
+python -m venv .venv-train
+$train = ".\.venv-train\Scripts\python.exe"
+& $train -m pip install -r requirements-training.txt
+& $train training_data.py --seed 42
+$data = (Get-ChildItem .training -Filter 'relay-v1-42-*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+& $train finetune.py $data --adapter a --steps 8 --generate 1
+& $train finetune.py $data --adapter b --steps 8 --generate 1
+~~~
+
+The trial uses the pinned SmolLM2-135M-Instruct checkpoint and CPU by default. The first run downloads the checkpoint unless the matching snapshot is already in .models/smol. Adapter A uses BitsAndBytes 4-bit NF4 with double quantization. Adapter B freezes the unquantized base. Both trial runs train rank-8 attention query and value adapters in the last six blocks. The purpose is to exercise the training, save and reload paths on limited hardware. The trial uses one example per step and four validation examples. It is not a deployment benchmark.
+
+For a full run, use a machine with a compatible CUDA GPU and enough memory for the 7B model. Install a CUDA build of the pinned PyTorch version for that machine, then install the remaining training dependencies. Run both commands against the same verified ZIP.
+
+~~~powershell
+& $train finetune.py $data --adapter a --profile full --generate 16
+& $train finetune.py $data --adapter b --profile full --generate 16
+~~~
+
+Both full runs target the same pinned Qwen2.5-7B-Instruct revision, rank 16 and all attention projections. Each uses one pass over the 2,048 training rows, gradient accumulation of 8 and checkpointing. The 256 validation examples are scored independently. Set --test only for a final full run with frozen choices. It decodes all 256 held-out examples both before and after adaptation. The training script does not submit paid jobs, publish checkpoints or change the live model.
+
+Open Training data, select the matching release and expand Fine-tuning runs. Refresh runs to see step counts, status and validation scores. Each local .runs directory includes status.json. Successful runs include a PEFT adapter folder and tokenizer files. A run is tied to the full ZIP digest. The training and application environments share this folder without loading PyTorch into the web server.
+
+The trainer verifies the ZIP, renders model-specific chat templates, and checks that the loss mask covers only assistant tokens. Baseline scores use the same base precision as the corresponding adapter. Validation loss and next-token accuracy use the correct preceding tokens. They cannot measure complete JSON output quality. Use --generate to compare greedy outputs against the schema and expected JSON. Malformed answers count as misses. For safety verification, check false passes alongside invalid outputs. No generated answer can approve an infrastructure change.

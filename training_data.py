@@ -14,7 +14,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 from pydantic import BaseModel, ConfigDict
 
-from triage import BOOK
+from runbooks import BOOK
 
 VERSION = 1
 DEFAULT_SEED = 42
