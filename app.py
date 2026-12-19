@@ -1,17 +1,5 @@
-import hashlib
-import integrations
-from contextlib import asynccontextmanager
-import telemetry
-from prometheus_client import start_http_server, CONTENT_TYPE_LATEST
-from fastapi import Response
-import access
 import asyncio
-import groq_provider
-import knowledge
-import dataset_api
-import observability as obs
-from evaluation import evaluate
-from simulator import Scenario, replay
+import hashlib
 import io
 import json
 import os
@@ -21,22 +9,38 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-import inference
 import yaml
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form, Header, Depends
-from fastapi.exceptions import RequestValidationError
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.exception_handlers import request_validation_exception_handler
-from starlette.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, start_http_server
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from triage import clean, workflow
+from relay import access, groq_provider, integrations, knowledge
+from relay import observability as obs
+from relay import telemetry
+from relay.evaluation import evaluate
+from relay.ml import dataset_api, inference
+from relay.simulator import Scenario, replay
+from relay.triage import clean, workflow
 
 ROOT = Path(__file__).parent
 DB = os.getenv("RELAY_DB", str(ROOT / "relay.db"))
@@ -223,7 +227,7 @@ def extract(file, pages=False):
                         raise HTTPException(422,"Install Tesseract to enable image OCR.")
                     return subprocess.run(["tesseract",str(path),"stdout","-l","eng"],
                                           timeout=25,check=True,capture_output=True).stdout.decode()
-                script = "& {\n" + (ROOT/"ocr.ps1").read_text() + "\n} $env:RELAY_SCREEN"
+                script = "& {\n" + (ROOT/"scripts"/"ocr.ps1").read_text() + "\n} $env:RELAY_SCREEN"
                 return subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Command",script],
                                       env={**os.environ,"RELAY_SCREEN":str(path)},
                                       timeout=25,check=True,capture_output=True).stdout.decode()

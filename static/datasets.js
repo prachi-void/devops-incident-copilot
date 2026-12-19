@@ -21,7 +21,7 @@
    '<div class="labelCount">Adapter · loss / accuracy <b>'+details(r.adapted)+'</b></div>'+
    (r.baseline?.generation?['schema_valid','exact'].map((key,i)=>
     '<div class="labelCount">'+(i?'Exact JSON':'Schema valid')+' · baseline → adapter <b>'+generated(r.baseline,key)+' → '+generated(r.adapted,key)+'</b></div>').join(''):'')+
-   '</section>').join('')||'<p>No runs for this release. Start a training profile using finetune.py.</p>'
+   '</section>').join('')||'<p>No runs for this release. Start a training profile with python -m relay.ml.finetune.</p>'
   $('#trainRuns summary').textContent='Fine-tuning runs · '+runs.length
  }
  $('#refreshRuns').onclick=()=>listRuns().catch(report)

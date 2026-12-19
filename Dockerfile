@@ -1,8 +1,9 @@
 FROM python:3.12-slim-bookworm AS build
 WORKDIR /build
-COPY requirements.txt download_models.py ./
+COPY requirements.txt ./
+COPY relay/__init__.py relay/download_models.py ./relay/
 RUN python -m pip install --no-cache-dir --prefix=/install -r requirements.txt
-RUN PYTHONPATH=/install/lib/python3.12/site-packages python download_models.py
+RUN PYTHONPATH=/install/lib/python3.12/site-packages python -m relay.download_models
 
 FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp \
@@ -15,7 +16,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git libgomp1 te
 WORKDIR /app
 COPY --from=build /install/ /usr/local/
 COPY --from=build /build/.models/ ./.models/
-COPY *.py ./
+COPY app.py ./
+COPY relay/*.py ./relay/
+COPY relay/ml/*.py ./relay/ml/
 COPY static/ ./static/
 USER 10001:10001
 EXPOSE 8791

@@ -22,7 +22,12 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
       - run: python -m pip install -r requirements.txt
-      - run: python download_models.py
+      - run: python -m relay.download_models
+      - name: Check training entry points
+        run: |
+          python -m relay.ml.training_data --help
+          python -m relay.ml.finetune --help
+          python -m relay.ml.serve_adapters --help
       - run: python -m pytest -q
         env:
           RELAY_EMPTY: '1'
