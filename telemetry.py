@@ -22,7 +22,7 @@ exports = Counter("relay_langsmith_exports", "LangSmith delivery attempts", ["ou
 for kind in ("investigation", "chat"):
     for result in ("ok", "error"):
         runs.labels(kind, result)
-for tool in ("search_logs", "lookup_change", "query_loki", "commit_diff", "search_runbooks"):
+for tool in ("search_logs", "lookup_change", "query_loki", "commit_diff", "search_runbooks", "kubernetes_logs", "github_commit"):
     for result in ("ok", "error"):
         steps.labels("mcp", tool, result)
 

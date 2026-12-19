@@ -13,6 +13,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from triage import BOOK, clean
 import knowledge
 import observability
+import integrations
 
 logs = FastMCP("mcp-logs")
 git = FastMCP("mcp-git")
@@ -44,6 +45,24 @@ def commit_diff(commit:str) -> str:
                              "show","--no-ext-diff","--no-textconv","--format=commit %H %s",
                              "--unified=0",commit,"--"],timeout=3,capture_output=True,check=True)
     return clean(result.stdout[:12000].decode("utf8","replace"))[:4000]
+
+
+@logs.tool()
+def kubernetes_logs(service:str) -> str:
+    """Read recent logs from a preconfigured service pod."""
+    try:
+        return integrations.pod_logs(service)
+    except Exception:
+        raise ValueError("Pod logs unavailable") from None
+
+
+@git.tool()
+def github_commit(commit:str) -> str:
+    """Look up one deployment revision in the configured GitHub repository."""
+    try:
+        return integrations.commit_summary(commit)
+    except Exception:
+        raise ValueError("Commit unavailable") from None
 
 
 @logs.tool()
@@ -79,10 +98,14 @@ async def collect(raw, service="", live=False):
     match = re.search(r"(?i)\b(?:commit|suspected_commit)[=: ]+([0-9a-f]{7,40})\b",raw)
     if live and match and os.getenv("RELAY_GIT_REPO"):
         calls.append(("git","commit_diff",{"commit":match[1]}))
+    if live and service and integrations.available()["kubernetes"]:
+        calls.append(("logs","kubernetes_logs",{"service":service}))
+    if live and match and integrations.available()["github"]:
+        calls.append(("git","github_commit",{"commit":match[1]}))
     calls.append(("runbook","search_runbooks",{}))
     for name, tool, args in calls:
         if name == "runbook":
-            args["query"] = (raw[:1500]+"\n"+"\n".join(t["output"] for t in results if t["tool"]=="query_loki"))[:3000]
+            args["query"] = (raw[:1500]+"\n"+"\n".join(t["output"] for t in results if t["tool"] in ("query_loki","kubernetes_logs") and t["ok"]))[:3000]
         start = time.perf_counter()
         ok = False
         try:

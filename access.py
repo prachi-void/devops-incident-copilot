@@ -31,10 +31,10 @@ ADMINS={"admin"}
 PUBLIC={"home","live","ready","session","setup","login","webhook"}
 POLICY={
     **dict.fromkeys(("logout","password","incidents","detail","library","find_sources",
-                     "status","monitoring","inference_status"),ALL),
+                     "changes","status","monitoring","inference_status"),ALL),
     **dict.fromkeys(("upload","simulate","chat","evaluations","releases","summary",
                      "training_runs","preview","download","generate","validate"),ENGINEERS),
-    "review":APPROVERS,
+    "review":APPROVERS, "preview_action":APPROVERS, "send_action":APPROVERS,
     **dict.fromkeys(("connect","disconnect","add_source","remove_source","users",
                      "add_user","edit_user","audit","prometheus"),ADMINS),
 }

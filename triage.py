@@ -26,6 +26,7 @@ class State(TypedDict, total=False):
     index: int
 
 def clean(value):
+    value = re.sub(r"https://hooks\.slack\.com/services/[^\s]+|(?:github_pat_|gh[pousr]_)[\w-]{16,}", "[REDACTED]", value)
     value = re.sub(r"gsk_[a-zA-Z0-9_-]{12,}", "[REDACTED]", value)
     value = re.sub(r"(?is)-----BEGIN [^-]*PRIVATE KEY-----.*?(?:-----END [^-]*PRIVATE KEY-----|$)", "[REDACTED]", value)
     value = re.sub(r"(?i)(://)[^/\s@]+@", r"\1[REDACTED]@", value)
@@ -40,7 +41,7 @@ def gather_tools(s):
     import asyncio
     from incident_tools import collect
     tools = asyncio.run(collect(s["raw"],s["service"],s.get("live",False)))
-    more = [t["output"] for t in tools if t["tool"]=="query_loki" and t["ok"]]
+    more = [t["output"] for t in tools if t["tool"] in ("query_loki","kubernetes_logs") and t["ok"]]
     return {"tools":tools, "raw":"\n".join([s["raw"],*more])}
 
 def investigate(s):
@@ -55,7 +56,7 @@ def investigate(s):
                           "and database capacity before changing it.")
     lines = [x.strip()[:500] for x in raw.splitlines() if x.strip()]
     hits = [x for x in lines if re.search(pattern + r"|error|warn|deploy|commit|change|exception|limit", x, re.I)]
-    commit = re.search(r"(?i)suspected_commit[=: ]+([a-f0-9]{7,40})\b", raw)
+    commit = re.search(r"(?i)\b(?:commit|suspected_commit)[=: ]+([a-f0-9]{7,40})\b", raw)
     advice={}
     if s.get("allow_adapters"):
         parsed=inference.advise("a","service="+s["service"]+"\n"+raw[:2200])

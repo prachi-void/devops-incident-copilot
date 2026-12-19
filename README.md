@@ -21,7 +21,7 @@ Open your account in the sidebar to sign out or change your password. Administra
 | --- | --- |
 | Viewer | Read all incidents, evidence, chat history, knowledge and monitoring |
 | Engineer | Viewer access plus incident intake, chat, simulations, replays and training data |
-| Approver | Viewer access plus approving or rejecting proposed simulations |
+| Approver | Viewer access plus reviewing simulations and approving external actions |
 | Admin | All actions including managing users, Groq and knowledge uploads |
 
 Sessions use an HTTP-only cookie with a one-hour lifetime. Sign in again after a server restart. Changing roles or disabling a member revokes their sessions. Password changes revoke previous sessions. Use one worker. Set RELAY_SECURE_COOKIE=1 for HTTPS. The local SQLite audit history records actions, actors, outcomes and selected targets, including reviews. It shares the database trust boundary. There is no tenant isolation or automatic password recovery. The alert webhook still uses its separate bearer token.
@@ -55,7 +55,7 @@ $body = '{"alerts":[{"status":"firing","startsAt":"2026-12-19T10:30:00Z","labels
 Invoke-RestMethod -Uri http://127.0.0.1:8791/api/webhooks/alertmanager -Method Post -Headers @{Authorization="Bearer $env:RELAY_WEBHOOK_TOKEN"} -ContentType application/json -Body $body
 ```
 
-The incident list refreshes every 15 seconds. Identical labels and startsAt are deduplicated. Resolved notifications are ignored. The webhook is for local testing. Keep the app on loopback with trusted inputs only.
+Signed-in browsers follow incident changes through a long poll. Relay deduplicates alerts by labels and startsAt. A matching resolved notification adds a recovery event without approving or closing remediation. The webhook is for local testing. Keep the app on loopback with trusted inputs only.
 
 ## Tests
 
@@ -106,6 +106,27 @@ Sign in to [Grafana](http://127.0.0.1:3000/d/relay-ops) as admin with that passw
 The overlay enables a separate unauthenticated scrape listener on container port 9464. Keep the container networks trusted and leave this port unpublished. For a native local scraper set RELAY_METRICS_BIND=127.0.0.1 before startup and scrape http://127.0.0.1:9464/metrics. The listener is off by default. Metrics use fixed workflow, provider, role and tool labels. Counters restart with Relay. The replay gauge appears after running the offline suite. Model duration includes inference and generation. It cannot isolate server-side adapter load time. Check unpriced calls alongside estimated costs.
 
 To export traces, set RELAY_OTLP_TRACES_URL to the full OTLP HTTP endpoint of a trusted collector, including /v1/traces. The collector is optional and runs separately. A supplied W3C traceparent connects upstream spans to each workflow. Expand a live run to see its run ID and optional trace ID. LangSmith uses the same run ID and receives the trace ID when available. OTLP spans contain timings, operation names, outcomes and available usage figures. Relay omits prompt text, tool responses and incident evidence. Trace delivery is asynchronous.
+
+### Live incident integrations
+
+All connectors are opt-in. Configure environment variables on the server, then restart. The account panel reports which settings are present. It does not test credentials. The Compose service accepts the variables below and Helm reads them from existingSecret. Keep credentials out of source control. Each workspace uses one repository and one Slack webhook.
+
+| Connector | Configuration | Behavior |
+| --- | --- | --- |
+| GitHub lookup | RELAY_GITHUB_REPO set to owner/repository and RELAY_GITHUB_TOKEN with repository contents read access | An authenticated alert carrying a hexadecimal suspected_commit, commit or git_sha triggers a lookup. Evidence includes the full revision, first message line and up to 12 filenames. This associates the deployment with the alert without proving causality. |
+| Kubernetes | RELAY_KUBE_URL, RELAY_KUBE_TOKEN and RELAY_KUBE_PODS | Map service labels to explicit pods and containers. Give the token get access to pods/log for those pods only. The reader requests up to 50 lines from the last 15 minutes and caps the response at 12,000 bytes. Refresh the mapping after pod replacement. |
+| Slack | RELAY_SLACK_WEBHOOK and RELAY_SLACK_CHANNEL | Set the channel label to match the configured webhook destination. The webhook determines actual delivery. The message contains the incident ID, source, priority and review status. |
+| GitHub draft PR | RELAY_GITHUB_REPO, RELAY_GITHUB_PR_TOKEN, RELAY_PR_HEAD and RELAY_PR_BASE | Use a separate credential with branch read and pull request write permissions. Choose two existing branches in the configured repository. Relay opens a draft from the prepared branch. It does not generate, commit or merge code. |
+
+Example pod mapping for the service cart
+
+```json
+{"cart":"shop/cart-1/web"}
+```
+
+Use an HTTPS Kubernetes API with a trusted certificate. A native server can set RELAY_KUBE_CA to a CA bundle path. Containers using a private CA require a mounted certificate and matching path. Relay adds retrieved evidence to the shared workspace. Review the evidence before opting into Groq chat.
+
+Open an incident as an approver or admin. Under External actions, preview the exact Slack text or draft PR details. Confirm separately for each destination. Relay rechecks both branch tips before requesting the draft. GitHub branches may move after verification. Review the final diff in GitHub. Each action has one delivery attempt per incident. Check the external destination before manual follow-up if delivery is unknown or remains pending after an interruption. The timeline records the operator and outcome. A simulation approval alone never sends a message or creates a PR.
 
 ## Phase 5 · Adapter training data
 

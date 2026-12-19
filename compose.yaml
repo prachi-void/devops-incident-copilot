@@ -17,6 +17,16 @@ services:
     restart: unless-stopped
     environment:
       - RELAY_WEBHOOK_TOKEN
+      - RELAY_GITHUB_REPO
+      - RELAY_GITHUB_TOKEN
+      - RELAY_GITHUB_PR_TOKEN
+      - RELAY_PR_BASE
+      - RELAY_PR_HEAD
+      - RELAY_KUBE_URL
+      - RELAY_KUBE_PODS
+      - RELAY_KUBE_TOKEN
+      - RELAY_SLACK_WEBHOOK
+      - RELAY_SLACK_CHANNEL
       - GROQ_API_KEY
       - GROQ_MODEL
       - RELAY_GROQ_INPUT_PER_MILLION

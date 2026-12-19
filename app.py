@@ -1,4 +1,5 @@
 import hashlib
+import integrations
 from contextlib import asynccontextmanager
 import telemetry
 from prometheus_client import start_http_server, CONTENT_TYPE_LATEST
@@ -87,11 +88,25 @@ async def validation_error(request:Request,exc):
         return JSONResponse({"detail":"Use a 2–48 character username and a 12–256 character password. Check the other fields."},422)
     return await request_validation_exception_handler(request,exc)
 
+revision = secrets.token_hex(12)
+
+
+@app.get("/api/changes")
+async def changes(after:str=""):
+    # One worker owns the SQLite workspace. Return only a revision marker.
+    for _ in range(80):
+        if revision!=after:
+            break
+        await asyncio.sleep(.25)
+    return {"revision":revision}
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
 @obs.tracked("investigation",lambda: DB)
 def create(raw, service="", source="Manual", priority="", key=None):
+    global revision
     if key:
         with closing(sqlite3.connect(DB)) as db:
             row=db.execute("select data from incidents where fingerprint=?", (key,)).fetchone()
@@ -117,6 +132,7 @@ def create(raw, service="", source="Manual", priority="", key=None):
         n = db.execute("select coalesce(max(id),1039)+1 from incidents").fetchone()[0]
         result["id"] = f"INC-{n}"
         db.execute("insert into incidents values(?,?,?)",(n,key,json.dumps(result)))
+    revision=secrets.token_hex(12)
     return result
 
 def init():
@@ -132,6 +148,7 @@ def init():
 init()
 
 def get(i, change=None):
+    global revision
     if not re.fullmatch(r"INC-\d{1,12}",i):
         raise HTTPException(404,"Unknown incident")
     with closing(sqlite3.connect(DB)) as db, db:
@@ -147,7 +164,9 @@ def get(i, change=None):
             if not already_reviewed and "decision_by" in item:
                 access.record(db,item["decision_by"],"review",item["id"]+" · "+item["status"],200)
             db.execute("update incidents set data=? where id=?",(json.dumps(item),int(i[4:])))
-        return item
+    if change:
+        revision=secrets.token_hex(12)
+    return item
 
 @app.get("/")
 def home():
@@ -282,10 +301,23 @@ def webhook(batch:Batch, request:Request, authorization:str=Header("")):
     request.state.actor="Alertmanager"
     ids=[]
     for a in batch.alerts:
+        key=hashlib.sha256(json.dumps([a.labels,a.startsAt],sort_keys=True).encode()).hexdigest()
+        if a.status=="resolved":
+            with closing(sqlite3.connect(DB)) as db:
+                row=db.execute("select id from incidents where fingerprint=?",(key,)).fetchone()
+            if row:
+                def resolve(item):
+                    if not item.get("resolved_at"):
+                        item["resolved_at"]=now()
+                        item["events"].append([item["resolved_at"],"Alertmanager reported recovery"])
+                ids.append(get(f"INC-{row[0]}",resolve)["id"])
+            continue
         if a.status!="firing":
             continue
-        key=hashlib.sha256(json.dumps([a.labels,a.startsAt],sort_keys=True).encode()).hexdigest()
-        data="\n".join(f"{k}: {v}" for k,v in (a.labels|a.annotations).items())
+        fields=a.annotations|a.labels
+        commit=fields.get("suspected_commit") or fields.get("commit") or fields.get("git_sha","")
+        data=("suspected_commit="+commit+"\n" if re.fullmatch("[a-fA-F0-9]{7,40}",commit) else "")
+        data+="\n".join(f"{k}: {v}" for k,v in fields.items())
         p={"critical":"P1","warning":"P2","info":"P3"}.get(a.labels.get("severity"),"")
         ids.append(create(data,a.labels.get("service",""),"Alertmanager",p,key)["id"])
     return {"ids":ids}
@@ -370,10 +402,53 @@ def review(i:str,d:Decision,request:Request):
     request.state.logged=True
     return result
 
+@app.get("/api/incidents/{i}/actions/{action}")
+def preview_action(i:str,action:str):
+    item=get(i)
+    if action in item.get("actions",{}):
+        raise HTTPException(409,"Action already recorded. Check the timeline.")
+    return integrations.preview(item,action)
+
+
+class Approval(BaseModel):
+    revision:str=Field(pattern="^[0-9a-f]{64}$")
+    approve:bool
+
+
+@app.post("/api/incidents/{i}/actions/{action}")
+def send_action(i:str,action:str,approval:Approval,request:Request):
+    if not approval.approve:
+        raise HTTPException(400,"Explicit approval required.")
+    checked=preview_action(i,action)
+    if not secrets.compare_digest(approval.revision,checked["revision"]):
+        raise HTTPException(409,"Preview changed. Review the latest details.")
+    actor=request.state.actor
+    def reserve(item):
+        actions=item.setdefault("actions",{})
+        if action in actions or [item["status"],item.get("resolved_at")]!=checked["context"]:
+            raise HTTPException(409,"Incident changed. Review the timeline.")
+        actions[action]=dict(actor=actor,state="pending",revision=approval.revision)
+        item["events"].append([now(),f"{actor} approved {action} delivery"])
+    get(i,reserve)
+    try:
+        result=integrations.deliver(action,checked["plan"])
+        state="sent"
+    except Exception:
+        state="unknown"
+        result="Delivery unconfirmed. Check the destination before taking further action."
+    def finish(item):
+        item["actions"][action].update(state=state,result=result)
+        item["events"].append([now(),f"{action} by {actor} - {result}"])
+    updated=get(i,finish)
+    if state=="unknown":
+        raise HTTPException(502,result)
+    return updated
+
+
 @app.get("/api/status")
 def status():
     return {"mode":"Local model" if os.getenv("RELAY_MODEL") else "Local rules",
-            "groq":groq_provider.connected(), "model":groq_provider.MODEL}
+            "connectors":integrations.available(), "groq":groq_provider.connected(), "model":groq_provider.MODEL}
 
 @app.get("/api/metrics")
 def prometheus():

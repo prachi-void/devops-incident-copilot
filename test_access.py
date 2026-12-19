@@ -47,6 +47,9 @@ def test_roles_and_reviews(client):
     incident=browser.post("/api/simulations",json=dict(scenario="pool")).json()["incident"]
     review="/api/incidents/"+incident+"/review"
     assert browser.post(review,json=dict(approve=True)).status_code==403
+    actions="/api/incidents/"+incident+"/actions/slack"
+    assert browser.get(actions).status_code==403
+    assert browser.post(actions,json=dict(approve=True,revision="0"*64)).status_code==403
     change("approver")
     assert login().is_success
     assert browser.post(review,json=dict(approve=True)).json()["decision_by"]=="member"

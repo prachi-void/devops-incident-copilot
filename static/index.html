@@ -26,7 +26,7 @@
 <label class="search"><span data-icon="search"></span><input id="filter" placeholder="Search incidents" aria-label="Search incidents"></label>
 <div class="label">Incidents <span id="count"></span></div><nav></nav>
 <button id="provider">Connect Groq</button>
-<button id="account"></button><footer><i></i> Local workspace <small>Simulation only</small></footer>
+<button id="account"></button><footer><i></i> <span id="streamState">Connecting...</span></footer>
 </aside>
 <main>
 <header><div>Incidents <span> / </span> <b id="number"></b></div>
@@ -126,9 +126,16 @@
 <div class="buttons"><button id="verifyData">Verify archive</button><a id="downloadData" class="primary" download>Download ZIP</a></div>
 </section>
 </dialog>
+<dialog id="delivery">
+<h2 id="deliveryTitle"></h2>
+<p>This sends a real request to an external service. Check the destination and contents.</p>
+<pre id="deliveryPlan" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<div class="buttons"><button onclick="this.closest('dialog').close()">Cancel</button>
+<button id="approveDelivery" class="primary"></button></div>
+</dialog>
 <dialog id="accountPanel">
 <div class="libhead"><h2>Account</h2><button id="exitPanel">Close</button></div>
-<p id="profile"></p>
+<p id="profile"></p><p id="connectors"></p>
 <button id="logout">Sign out</button>
 <details><summary>Change password</summary>
 <form id="changePassword">
@@ -148,4 +155,4 @@
 </div>
 <p id="feedback" role="status"></p>
 </dialog>
-<script src="/static/app.js"></script><script src="/static/metrics.js"></script><script src="/static/datasets.js"></script><script src="/static/access.js"></script></body></html>
+<script src="/static/app.js"></script><script src="/static/metrics.js"></script><script src="/static/datasets.js"></script><script src="/static/integrations.js"></script><script src="/static/access.js"></script></body></html>

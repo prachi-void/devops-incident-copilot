@@ -45,7 +45,7 @@ async function select(id){
 const block=(title,key,body)=>'<section class="card"><h2>'+icon(key)+title+'</h2>'+body+'</section>'
 function overview(r){
  return block('Likely cause','scope','<p>'+esc(r.hypothesis)+'</p><div class="snippet">'+r.findings.slice(-3).map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>')+
- tools(r)+(Object.keys(r.advice||{}).length?block('Adapter review','spark',Object.entries(r.advice).map(([k,v])=>'<p>'+esc(k)+' · '+esc(v)+'</p>').join('')):'')+
+ deliveryCard(r)+tools(r)+(Object.keys(r.advice||{}).length?block('Adapter review','spark',Object.entries(r.advice).map(([k,v])=>'<p>'+esc(k)+' · '+esc(v)+'</p>').join('')):'')+
  block('Diagnostic checklist','book','<ol>'+r.checks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>')+
  block('Remediation review','shield','<p>'+esc(r.proposal||r.review)+'</p><small>Simulation only. No infrastructure changes.</small>'+
  (r.proposal && r.status==='Open' && ['admin','approver'].includes(identity.role)?'<div class="buttons"><button data-choice="no">Reject</button><button class="primary" data-choice="yes">Approve simulation</button></div>':'') )
@@ -69,6 +69,7 @@ function render(){
  $('#scroll').scrollTop=$('#scroll').scrollHeight
 }
 $('#panel').onclick=async e=>{
+ if(e.target.dataset.delivery)return reviewDelivery(e.target.dataset.delivery).catch(error)
  const c=e.target.dataset.choice;if(!c)return
  const id=item.id
  try{
@@ -140,6 +141,7 @@ $('#useGroq').onchange=()=>{$('#fallback').checked=false;mode()}
 $('#fallback').onchange=()=>{$('#useGroq').checked=false;mode()}
 async function settings(){
  provider=await api('status')
+ $('#connectors').textContent='Configured integrations - '+(Object.keys(provider.connectors).filter(key=>provider.connectors[key]).join(', ')||'none')
  $('#provider').textContent=provider.groq?'Groq connected':'Connect Groq'
  $('#cloud').hidden=!provider.groq
  $('#ifLocal').hidden=provider.mode!=='Local model'

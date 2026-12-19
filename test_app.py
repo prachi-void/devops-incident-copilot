@@ -10,6 +10,8 @@ def client(tmp_path,monkeypatch):
     monkeypatch.delenv("RELAY_MODEL",raising=False)
     for name in ("RELAY_LANGSMITH","RELAY_LOKI_URL","RELAY_GIT_REPO","RELAY_ADAPTER_A","RELAY_ADAPTER_B"):
         monkeypatch.delenv(name,raising=False)
+    for key in ("GITHUB_TOKEN","GITHUB_PR_TOKEN","KUBE_TOKEN","KUBE_CA","SLACK_WEBHOOK"):
+        monkeypatch.delenv("RELAY_"+key,raising=False)
     monkeypatch.setenv("RELAY_EMPTY","1")
     monkeypatch.setenv("RELAY_WEBHOOK_TOKEN","test")
     app.init()

@@ -14,8 +14,7 @@ function enter(user){
  $('#profile').textContent='Signed in as '+user.name+' · '+user.role
  $('#adminTools').hidden=user.role!=='admin'
  if(['viewer','approver'].includes(user.role))$('#empty').textContent='No incidents yet.'
- settings().then(refresh).catch(error)
- setInterval(()=>refresh().catch(error),15000)
+ settings().then(watchIncidents).catch(error)
 }
 async function startSession(){
  const state=await api('auth/session')
