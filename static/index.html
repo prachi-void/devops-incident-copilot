@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay · Incident desk</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<aside>
+<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#006a5e"/><path d="M4 19H11L15 9L21 27L25 17H32" stroke="white" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>Relay</div>
+<button class="primary" id="new">＋ &nbsp; New investigation</button>
+<button id="simulate">▷ &nbsp; Run simulation</button>
+<button id="openLibrary"><span data-icon="book"></span> &nbsp; Knowledge base</button>
+<label class="search"><span data-icon="search"></span><input id="filter" placeholder="Search incidents" aria-label="Search incidents"></label>
+<div class="label">Incidents <span id="count"></span></div><nav></nav>
+<button id="provider">Connect Groq</button>
+<footer><i></i> Local workspace <small>Simulation only</small></footer>
+</aside>
+<main>
+<header><div>Incidents <span> / </span> <b id="number"></b></div>
+<div><button id="json">JSON</button> <button id="report"><span data-icon="download"></span> Print / PDF</button></div></header>
+<div id="workspace" hidden>
+<div class="heading"><div id="badges"></div><h1></h1><div id="meta"></div></div>
+<div class="grid">
+<section>
+<div class="tabs"><button>Overview</button><button>Evidence</button><button>Timeline</button></div>
+<div id="panel"></div>
+</section>
+<article>
+<div class="chathead"><span data-icon="spark"></span> Ask Relay <small id="mode"></small></div>
+<label id="cloud" hidden><input type="checkbox" id="useGroq"> Use Groq for this incident <small>Shares findings, matched document excerpts, tool results and recent chat with Groq when you send a question.</small></label>
+<div id="scroll"><div id="chat"></div><div id="suggest"></div></div>
+<form id="ask"><textarea rows="2" placeholder="Ask about this incident…" aria-label="Question" required maxlength="1200"></textarea><button class="primary" aria-label="Send question"><span data-icon="send"></span></button></form>
+</article>
+</div></div>
+<div id="empty" hidden>Start a new investigation to review your first incident.</div>
+</main>
+<dialog><form id="intake">
+<h2>New investigation</h2><p>Paste an alert or attach a file. Remove secrets and personal data first.</p>
+<label>Service name<input name="service" maxlength="90" placeholder="e.g. checkout-service"></label>
+<label>Logs or alert text<textarea name="evidence" maxlength="100000" rows="7" placeholder="Paste logs, stack traces or configuration…"></textarea></label>
+<label>Evidence file · up to 2 MB<input type="file" name="file" accept=".log,.txt,.yaml,.yml,.json,.md,.pdf,.png,.jpg,.jpeg"></label>
+<small>Text, YAML, JSON, PDF or screenshot</small>
+<div class="buttons"><button type="button" id="cancel">Cancel</button><button class="primary">Investigate</button></div>
+</form></dialog>
+<dialog id="settings"><form id="credentials">
+<h2>Groq chat</h2>
+<p id="model"></p>
+<div id="entry"><p>Enter your Groq API key here. Relay sends a short test message to Groq and keeps the key in server memory until disconnect or restart.</p>
+<label>API key<input type="password" id="secret" autocomplete="off" spellcheck="false" placeholder="gsk_…"></label></div>
+<p id="connected" hidden>Connected. You can switch between local answers and Groq in each incident. Disconnect affects this running server.</p>
+<div class="buttons"><button type="button" onclick="this.closest('dialog').close()">Close</button><button class="primary" id="saveKey">Verify and connect</button></div>
+</form></dialog>
+<dialog id="lab"><form id="replay">
+<h2>Run a service simulation</h2>
+<p>Send 12 checkout requests through an isolated gateway and backend. Above 5% failures, Relay opens an incident and runs three MCP tools.</p>
+<label>Scenario<select id="scenario">
+<option value="pool">Payment · Pool reduced to 5</option>
+<option value="memory">Orders · Memory limit exceeded</option>
+<option value="redis">Inventory · Redis port mismatch</option>
+<option value="healthy">Control · Healthy service</option>
+</select></label>
+<p id="outcome" role="status"></p>
+<div class="buttons"><button type="button" onclick="this.closest('dialog').close()">Close</button><button class="primary">Run workload</button></div>
+</form></dialog>
+<dialog id="library">
+<div class="libhead"><h2><span data-icon="book"></span> Knowledge base</h2><button id="closeLibrary" aria-label="Close knowledge base">✕</button></div>
+<p>Search local runbooks, post-mortems and previous incidents.</p>
+<form id="lookup">
+<input type="search" id="query" aria-label="Search knowledge" placeholder="e.g. Pods keep running out of RAM" maxlength="1000">
+<select id="kind" aria-label="Filter sources"><option value="All">All sources</option><option>Runbook</option><option>Post-mortem</option><option>Incident</option></select>
+<button class="primary">Search</button>
+</form>
+<details id="uploadBox"><summary>＋ Index a document</summary>
+<form id="indexFile">
+<label>Title<input name="title" maxlength="120" placeholder="Defaults to file name"></label>
+<label>Type<select name="kind"><option>Runbook</option><option>Post-mortem</option></select></label>
+<label>Document<input required type="file" name="file" accept=".pdf,.txt,.md,.log,.yaml,.yml,.json,.jpg,.jpeg,.png"></label>
+<small>2 MB limit. Remove private data first. Matching excerpts can be included in Groq questions when enabled.</small>
+<div class="buttons"><button class="primary">Index document</button></div>
+</form></details>
+<div id="searchStatus" role="status"></div>
+<div id="results"></div>
+</dialog>
+<div id="notice" role="alert" hidden></div><div id="paper"></div>
+<script src="/static/app.js"></script></body></html>

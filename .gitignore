@@ -1,0 +1,8 @@
+.qa/
+*.db*
+*.log
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+.models/
