@@ -1,5 +1,6 @@
 """Local, synthetic dataset releases. No uploaded files or database access."""
 import json
+import os
 from pathlib import Path
 import re
 from threading import Lock
@@ -13,10 +14,10 @@ from pydantic import BaseModel, Field
 from training_data import DEFAULT_SEED, digest, verify, write_bundle
 
 router=APIRouter(prefix="/api/datasets")
-FOLDER=Path(__file__).parent/".training"
+FOLDER=Path(os.getenv("RELAY_TRAINING_DIR",Path(__file__).parent/".training"))
 NAME=re.compile(r"relay-v\d{1,3}-\d{1,6}-[a-f0-9]{12}\.zip")
 building=Lock()
-RUNS=Path(__file__).parent/".runs"
+RUNS=Path(os.getenv("RELAY_RUNS_DIR",Path(__file__).parent/".runs"))
 
 
 class Settings(BaseModel):

@@ -1,6 +1,7 @@
 """Identify an immutable pair of PEFT adapters and qualify the serving configuration."""
 from pathlib import Path
 import json
+import os
 import math
 import re
 import statistics
@@ -9,7 +10,7 @@ from training_data import digest, Normalized, Verdict
 from runbooks import BOOK
 
 ROOT=Path(__file__).parent
-RUNS=ROOT/".runs"
+RUNS=Path(os.getenv("RELAY_RUNS_DIR",ROOT/".runs"))
 ROLES={"a":"log-normalizer","b":"safety-verifier"}
 
 

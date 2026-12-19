@@ -1,0 +1,25 @@
+services:
+  relay:
+    image: relay:local
+    build:
+      context: .
+    ports:
+      - "127.0.0.1:${RELAY_PORT:-8791}:8791"
+    volumes:
+      - relay-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    environment:
+      - RELAY_WEBHOOK_TOKEN
+      - GROQ_API_KEY
+      - GROQ_MODEL
+      - RELAY_EMPTY=${RELAY_EMPTY:-1}
+
+volumes:
+  relay-data: {}

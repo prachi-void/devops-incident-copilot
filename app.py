@@ -11,6 +11,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -120,6 +121,25 @@ def incidents():
 def detail(i:str):
     return get(i)
 
+@app.get("/health/live",include_in_schema=False)
+async def live():
+    return {"status":"alive"}
+
+
+@app.get("/health/ready",include_in_schema=False)
+def ready():
+    try:
+        with closing(sqlite3.connect(DB,timeout=.5)) as db:
+            db.execute("begin immediate")
+            db.execute("select id from incidents limit 1").fetchone()
+            db.rollback()
+        for role in ("encoder","reranker"):
+            knowledge.model(role)
+    except Exception:
+        return JSONResponse({"status":"unavailable"},503)
+    return {"status":"ready"}
+
+
 def extract(file, pages=False):
     b=file.file.read(2_000_001)
     if len(b)>2_000_000:
@@ -137,6 +157,11 @@ def extract(file, pages=False):
             with tempfile.TemporaryDirectory() as folder:
                 path=Path(folder)/("screen"+ext)
                 path.write_bytes(b)
+                if os.name!="nt":
+                    if not shutil.which("tesseract"):
+                        raise HTTPException(422,"Install Tesseract to enable image OCR.")
+                    return subprocess.run(["tesseract",str(path),"stdout","-l","eng"],
+                                          timeout=25,check=True,capture_output=True).stdout.decode()
                 script = "& {\n" + (ROOT/"ocr.ps1").read_text() + "\n} $env:RELAY_SCREEN"
                 return subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Command",script],
                                       env={**os.environ,"RELAY_SCREEN":str(path)},
@@ -152,7 +177,7 @@ def extract(file, pages=False):
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(422,"Cannot read this file. Check encoding, YAML syntax or Windows OCR availability.")
+        raise HTTPException(422,"Cannot read this file. Check encoding, YAML syntax or OCR availability.")
 
 @app.get("/api/knowledge")
 def library():

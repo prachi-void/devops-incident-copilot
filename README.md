@@ -168,3 +168,13 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8791
 Relay allows only full-profile pairs with the latest matching vLLM report, 256 validation samples per adapter, all schema-valid, zero request failures, at least 90 percent exact matches on each task and no false passes on negative safety cases. These are initial conservative thresholds, not a production certification. Running a shorter benchmark for the same pair invalidates the previous qualification until a complete passing run. The local filesystem and loopback server are trusted. Never expose the server directly to the public internet.
 
 Adapter A may classify otherwise unknown signals. A predicted service must agree with the incident. Only the rules extract commit attribution. Adapter B can withhold a proposal, never grant permission. Current checklist proposals have no verified rollback or prechecks and an unsupported PASS is rejected. If a specialist is unavailable or returns malformed JSON the rules remain in effect. Remediation stays simulated.
+
+## Phase 8 · Container runtime
+
+With a Linux Docker engine and Compose v2, run `docker compose up --build --wait` and open http://127.0.0.1:8791. If the native app already uses that port, set `$env:RELAY_PORT="8792"` in PowerShell first and open port 8792. Use `docker compose down` to stop the stack while keeping the named volume.
+
+The default starts with an empty incident list. Select Run simulation to create an incident. SQLite, uploaded knowledge, generated datasets and run reports share the /data volume. Existing workstation files are excluded from the build. Back up this volume before upgrades. Deleting the volume deletes its data. No user authentication is provided. Keep the port on loopback and use trusted inputs.
+
+The runtime runs one non-root worker with read-only application files. The image contains the verified ONNX models and English Tesseract OCR. GPU training and vLLM remain separate. Optional GROQ_API_KEY, GROQ_MODEL and RELAY_WEBHOOK_TOKEN come from the local environment. Keep secrets out of the image, repository and logs.
+
+GET /health/live checks process availability. GET /health/ready checks SQLite and the local encoder and reranker. GitHub Actions runs tests, builds the image and recreates a disposable container to verify persistence. The smoke test creates a synthetic incident. Use it only in an isolated deployment.

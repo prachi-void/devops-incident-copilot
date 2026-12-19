@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!/*.py
+test_*.py
+finetune.py
+serve_adapters.py
+!static/
+!static/*.js
+!static/*.html
+!static/*.css
